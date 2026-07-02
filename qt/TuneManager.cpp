@@ -1,5 +1,6 @@
 #include <QThread>
 #include <QTimer>
+#include <QCoreApplication>
 
 #include <cfloat>
 
@@ -169,9 +170,12 @@ TuneManager::TuneManager(bool const is_stereo,
 }
 
 /**********************************************************************************/
-
 TuneManager::~TuneManager(void)
 {
+	if(QThread::currentThread() != QCoreApplication::instance()->thread()){
+		QObject::disconnect(nullptr, nullptr, this, nullptr);
+		QObject::disconnect(this, nullptr, nullptr, nullptr);
+	}
 	{
 		QMutexLocker locker(&m_p_private->m_tune_manager_mutex);
 
