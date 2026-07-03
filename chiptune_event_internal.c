@@ -434,6 +434,7 @@ int process_events(uint32_t const tick)
 		if(p_head_event->triggering_tick > tick){
 			break;
 		}
+		uint32_t const event_tick = p_head_event->triggering_tick;
 
 		oscillator_t * const p_oscillator
 			= get_oscillator_pointer_from_index(p_head_event->oscillator_index);
@@ -446,7 +447,7 @@ int process_events(uint32_t const tick)
 		case EventTypeActivate:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, ACTIVATE oscillator = %d, voice = %d, note = %d, loudness = 0x%04x %s\r\n",
-							tick, p_head_event->oscillator_index,
+							event_tick, p_head_event->oscillator_index,
 							p_oscillator->voice, p_oscillator->note, p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
 			if(true == IS_ACTIVATED(p_oscillator->state_bits)){
@@ -461,7 +462,7 @@ int process_events(uint32_t const tick)
 		case EventTypeFree:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, FREE oscillator = %d, voice = %d, note = %d, amplitude = %2.1f%% of loudness %s\r\n",
-							tick, p_head_event->oscillator_index,
+							event_tick, p_head_event->oscillator_index,
 							p_oscillator->voice, p_oscillator->note,
 							100.0f * p_oscillator->amplitude/(float)p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
@@ -474,21 +475,21 @@ int process_events(uint32_t const tick)
 			do {
 #if(0)
 				if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-					put_event(EVENT_DISCARD, p_head_event->oscillator_index, tick);
+					put_event(EVENT_DISCARD, p_head_event->oscillator_index, event_tick);
 					break;
 				}
 #endif
 				/*It does not a matter there is a postponement to discard the resting oscillator*/
 				switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
 				put_event(EVENT_DISCARD, p_head_event->oscillator_index,
-					tick + p_channel_controller->envelope_release_tick_number);
+					event_tick + p_channel_controller->envelope_release_tick_number);
 			} while(0);
 			break;
 
 		case EventTypeRest:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, REST oscillator = %d, voice = %d, note = %d, amplitude = %2.1f%% of loudness %s\r\n",
-							tick, p_head_event->oscillator_index,
+							event_tick, p_head_event->oscillator_index,
 							p_oscillator->voice, p_oscillator->note,
 							100.0f * p_oscillator->amplitude/(float)p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
@@ -510,7 +511,7 @@ int process_events(uint32_t const tick)
 		case EventTypeDeactivate:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, DEACTIVATE oscillator = %d, voice = %d, note = %d, loudness = 0x%04x %s\r\n",
-							tick, p_head_event->oscillator_index,
+							event_tick, p_head_event->oscillator_index,
 							p_oscillator->voice, p_oscillator->note, p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
 			SET_DEACTIVATED(p_oscillator->state_bits);
@@ -518,7 +519,7 @@ int process_events(uint32_t const tick)
 		case EVENT_DISCARD:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, DISCARD oscillator = %d, voice = %d, note = %d, amplitude = %1.2f%% of loudness %s\r\n",
-							tick, p_head_event->oscillator_index,
+							event_tick, p_head_event->oscillator_index,
 							p_oscillator->voice, p_oscillator->note,
 							100.0f * p_oscillator->amplitude/(float)p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
