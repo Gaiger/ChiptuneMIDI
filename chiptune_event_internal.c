@@ -562,6 +562,9 @@ int process_events(uint32_t const tick)
 }
 
 /**********************************************************************************/
+bool is_any_event_pending(void) { return (0 != s_queued_event_number) ? true : false; }
+
+/**********************************************************************************/
 
 uint32_t get_next_event_triggering_tick(void)
 {

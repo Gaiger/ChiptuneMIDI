@@ -15,6 +15,7 @@ enum EventType
 
 int put_event(int8_t const type, int16_t const oscillator_index, uint32_t const triggering_tick);
 int process_events(uint32_t const tick);
+bool is_any_event_pending(void);
 
 void clear_all_events(void);
 void destroy_all_events(void);

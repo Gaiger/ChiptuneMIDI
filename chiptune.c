@@ -531,26 +531,14 @@ static int process_timely_midi_message_and_events(void)
 }
 
 /**********************************************************************************/
-static int process_timely_midi_events(void)
+static inline int process_timely_midi_events(void)
 {
 	if(false == is_push_mode()){
 		return INT_MIN;
 	}
 
-	int ret = 0;
-	while(1)
-	{
-		uint32_t const event_tick = get_next_event_triggering_tick();
-		if(NULL_TICK == event_tick){
-			ret = -1;
-			break;
-		}
-		if(CURRENT_TICK() < event_tick){
-			break;
-		}
-		process_events(event_tick);
-	}
-	return ret;
+	process_events(CURRENT_TICK());
+	return 0;
 }
 
 /**********************************************************************************/
@@ -902,7 +890,6 @@ int32_t generate_panned_wave_amplitude(oscillator_t const * const p_oscillator)
 
 static int32_t generate_32bit_wave(void)
 {
-	bool is_all_events_processed = false;
 	do
 	{
 		if(true == is_stereo()
@@ -911,9 +898,7 @@ static int32_t generate_32bit_wave(void)
 		}
 
 		if(true == is_push_mode()){
-			if(-1 == process_timely_midi_events()){
-				is_all_events_processed = true;
-			}
+			process_timely_midi_events();
 			break;
 		}
 		if(-1 == process_timely_midi_message_and_events()){
@@ -963,7 +948,7 @@ static int32_t generate_32bit_wave(void)
 		}
 
 		if(true == is_push_mode()){
-			if(true == is_all_events_processed){
+			if(false == is_any_event_pending()){
 				RESET_CURRENT_TICK();
 				break;
 			}
