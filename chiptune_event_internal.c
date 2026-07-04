@@ -160,6 +160,7 @@ static void mark_all_events_unused(void)
 		}
 	}
 	s_queued_event_number = 0;
+	s_queued_event_head_index = NO_EVENT;
 }
 
 /**********************************************************************************/
@@ -175,6 +176,7 @@ static void release_all_events(void)
 	}
 	s_number_of_event_pool = 0;
 	s_queued_event_number = 0;
+	s_queued_event_head_index = NO_EVENT;
 #endif
 }
 
