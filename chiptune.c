@@ -468,66 +468,45 @@ static int process_timely_midi_message_and_events(void)
 		return INT_MIN;
 	}
 
-	if(CURRENT_TICK() == s_previous_timely_tick){
-		return 1;
-	}
-
-	int ret = 0;
 	while(1)
 	{
-		do {
+		bool is_to_exit_loop = false;
+		do
+		{
 			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
 				break;
 			}
 			fetch_midi_tick_message(s_midi_messge_index, &s_fetched_tick_message);
-			s_midi_messge_index += 1;
-		} while(0);
+			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
+				s_midi_messge_index += 1;
+				break;
+			}
 
-		if(NULL_TICK == s_fetched_event_tick){
-			s_fetched_event_tick = get_next_event_triggering_tick();
-		}
+			if(true == is_any_event_pending()){
+				break;
+			}
 
-		if(true == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)
-				&& NULL_TICK == s_fetched_event_tick){
 			if(0 == process_ending(CURRENT_TICK())){
-				ret = -1;
-				break;
+				s_is_tune_ending = true;
 			}
-		}
+			is_to_exit_loop = true;
+		}while(0);
 
-		bool is_both_after_current_tick = true;
-
-		do {
-
-			if(CURRENT_TICK() < s_fetched_tick_message.tick){
-				break;
-			}
-			process_midi_message(s_fetched_tick_message);
-			SET_TICK_MESSAGE_NULL(s_fetched_tick_message);
-			is_both_after_current_tick = false;
-
-			s_fetched_event_tick = get_next_event_triggering_tick();
-		} while(0);
-
-		do {
-			if(NULL_TICK == s_fetched_event_tick){
-				break;
-			}
-			if(CURRENT_TICK() < s_fetched_event_tick){
-				break;
-			}
-			process_events(s_fetched_event_tick);
-			s_fetched_event_tick = NULL_TICK;
-			is_both_after_current_tick = false;
-		} while(0);
-
-		if(true == is_both_after_current_tick){
+		if(true == is_to_exit_loop){
 			break;
 		}
+
+		if(CURRENT_TICK() < s_fetched_tick_message.tick){
+			break;
+		}
+
+		process_midi_message(s_fetched_tick_message);
+		process_events(s_fetched_tick_message.tick);
+		SET_TICK_MESSAGE_NULL(s_fetched_tick_message);
 	}
 
-	s_previous_timely_tick = CURRENT_TICK();
-	return ret;
+	process_events(CURRENT_TICK());
+	return 0;
 }
 
 /**********************************************************************************/
@@ -901,9 +880,7 @@ static int32_t generate_32bit_wave(void)
 			process_timely_midi_events();
 			break;
 		}
-		if(-1 == process_timely_midi_message_and_events()){
-			s_is_tune_ending = true;
-		}
+		process_timely_midi_message_and_events();
 	}while(0);
 
 	int32_t accumulated_wave_amplitude = 0;
