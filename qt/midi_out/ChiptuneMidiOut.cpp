@@ -43,7 +43,7 @@ ChiptuneMidiOut::ChiptuneMidiOut(bool const is_stereo,
 	m_p_private->m_p_tune_manager = new TuneManager(is_stereo, sampling_rate, sampling_size);
 	m_p_private->m_p_tune_manager_working_thread = new QThread();
 	QObject::connect(m_p_private->m_p_tune_manager, &QObject::destroyed,
-					 m_p_private->m_p_tune_manager_working_thread, &QThread::quit);
+					 m_p_private->m_p_tune_manager_working_thread, &QThread::quit, Qt::DirectConnection);
 	m_p_private->m_p_tune_manager->QObject::moveToThread(m_p_private->m_p_tune_manager_working_thread);
 	m_p_private->m_p_tune_manager_working_thread->QThread::start(QThread::HighPriority);
 
@@ -73,7 +73,7 @@ ChiptuneMidiOut::ChiptuneMidiOut(bool const is_stereo,
 
 	m_p_private->m_p_audio_player_working_thread = new QThread();
 	QObject::connect(m_p_private->m_p_audio_player, &QObject::destroyed,
-					 m_p_private->m_p_audio_player_working_thread, &QThread::quit);
+					 m_p_private->m_p_audio_player_working_thread, &QThread::quit, Qt::DirectConnection);
 	m_p_private->m_p_audio_player->QObject::moveToThread(m_p_private->m_p_audio_player_working_thread);
 	m_p_private->m_p_audio_player_working_thread->QThread::start(QThread::NormalPriority);
 }
