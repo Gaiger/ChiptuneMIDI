@@ -89,7 +89,6 @@ ChiptuneMidiOut::~ChiptuneMidiOut(void)
 		m_p_private->m_p_audio_player = nullptr;
 	}
 	if(nullptr != m_p_private->m_p_audio_player_working_thread){
-		m_p_private->m_p_audio_player_working_thread->QThread::quit();
 		m_p_private->m_p_audio_player_working_thread->QThread::wait();
 		delete m_p_private->m_p_audio_player_working_thread;
 		m_p_private->m_p_audio_player_working_thread = nullptr;
@@ -100,7 +99,6 @@ ChiptuneMidiOut::~ChiptuneMidiOut(void)
 		m_p_private->m_p_tune_manager = nullptr;
 	}
 	if(nullptr != m_p_private->m_p_tune_manager_working_thread){
-		m_p_private->m_p_tune_manager_working_thread->QThread::quit();
 		m_p_private->m_p_tune_manager_working_thread->QThread::wait();
 		delete m_p_private->m_p_tune_manager_working_thread;
 		m_p_private->m_p_tune_manager_working_thread = nullptr;
