@@ -447,19 +447,14 @@ int process_ending(uint32_t const tick)
 
 /**********************************************************************************/
 static uint32_t s_midi_messge_index = 0;
-
-static uint32_t s_previous_timely_tick = NULL_TICK;
 static struct _tick_message s_fetched_tick_message = {NULL_TICK, NULL_MESSAGE};
-static uint32_t s_fetched_event_tick = NULL_TICK;
 
 #define RESET_STATIC_INDEX_MESSAGE_TICK_VARIABLES()	\
 								do { \
 									s_is_tune_ending = false; \
 									RESET_CURRENT_TICK(); \
 									s_midi_messge_index = 0; \
-									s_previous_timely_tick = NULL_TICK; \
 									SET_TICK_MESSAGE_NULL(s_fetched_tick_message); \
-									s_fetched_event_tick = NULL_TICK; \
 								} while(0)
 
 static int process_timely_midi_message_and_events(void)
@@ -978,140 +973,142 @@ static void destroy_all_oscillators_and_events(void)
 /**********************************************************************************/
 #define TO_LAST_MESSAGE_INDEX						(-1)
 
-static int chase_midi_messages(uint32_t const end_midi_message_index,
-								bool is_channel_has_note_array[MIDI_MAX_CHANNEL_NUMBER])
+#define CONSUME_FETCHED_TICK_MESSAGE(FETCHED_TICK_MESSAGE) \
+								do { \
+									process_midi_message(FETCHED_TICK_MESSAGE); \
+									process_events((FETCHED_TICK_MESSAGE).tick); \
+									UPDATE_CURRENT_TICK((FETCHED_TICK_MESSAGE).tick); \
+									SET_TICK_MESSAGE_NULL(FETCHED_TICK_MESSAGE); \
+								} while(0)
+
+static int chase_midi_messages(uint32_t const target_midi_message_index)
 {
 	if(true == is_push_mode()){
 		return INT_MIN;
 	}
 
-	if(NULL != is_channel_has_note_array){
-		memset(&is_channel_has_note_array[0], false, sizeof(bool) * MIDI_MAX_CHANNEL_NUMBER);
-	}
 	clear_all_oscillators_and_events();
 	for(int8_t voice = 0; voice < MIDI_MAX_CHANNEL_NUMBER; voice++){
 		reset_channel_controller_to_midi_defaults(voice);
 	}
 	RESET_STATIC_INDEX_MESSAGE_TICK_VARIABLES();
-	if(0 == end_midi_message_index){
-		return 0;
-	}
+
 	SET_CHIPTUNE_PRINTF_ENABLED(false);
 	int16_t max_occupied_oscillator_number = 0;
 
-	fetch_midi_tick_message(s_midi_messge_index, &s_fetched_tick_message);
-	s_midi_messge_index += 1;
-	process_midi_message(s_fetched_tick_message);
-	s_previous_timely_tick = s_fetched_tick_message.tick;
-	SET_TICK_MESSAGE_NULL(s_fetched_tick_message);
-
 	while(1)
 	{
-		bool is_reach_end_midi_message_index = false;
-		do {
-			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
-				break;
-			}
-
-			fetch_midi_tick_message(s_midi_messge_index, &s_fetched_tick_message);
-			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
-				s_midi_messge_index += 1;
-			}
-		} while(0);
-
-		if(end_midi_message_index == s_midi_messge_index){
-			int16_t oscillator_index = get_occupied_oscillator_head_index();
-			int16_t const occupied_oscillator_number = get_occupied_oscillator_number();
-			for(int16_t i = 0; i < occupied_oscillator_number; i++){
-				oscillator_t * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
-				do {
-					if(true == IS_NOTE_ON(p_oscillator->state_bits)){
-						break;
-					}
-					if(false == IS_NOTE_OFF_HOLD(p_oscillator)){
-						break;
-					}
-					put_event(EventTypeDeactivate, oscillator_index, CURRENT_TICK());
-				} while(0);
-				oscillator_index = get_occupied_oscillator_next_index(oscillator_index);
-			}
-			is_reach_end_midi_message_index = true;
-		}
-
-		if(NULL_TICK == s_fetched_event_tick){
-			s_fetched_event_tick = get_next_event_triggering_tick();
-		}
-
-		if(true == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)
-				&& NULL_TICK == s_fetched_event_tick){
-			if(0 == process_ending(CURRENT_TICK())){
-				break;
-			}
-		}
-
-		{
-			uint32_t const tick = (s_fetched_tick_message.tick < s_fetched_event_tick) ? s_fetched_tick_message.tick : s_fetched_event_tick;
-			UPDATE_CURRENT_TICK(tick);
-		}
-
-		do
-		{
-			if(CURRENT_TICK() == s_previous_timely_tick){
-				break;
-			}
-
-			s_previous_timely_tick = CURRENT_TICK();
-
-			if(max_occupied_oscillator_number < get_occupied_oscillator_number()){
-				max_occupied_oscillator_number = get_occupied_oscillator_number();
-			}
-
-			int16_t oscillator_index = get_occupied_oscillator_head_index();
-			int16_t const occupied_oscillator_number = get_occupied_oscillator_number();
-			for(int16_t i = 0; i < occupied_oscillator_number; i++,
-				oscillator_index = get_occupied_oscillator_next_index(oscillator_index)){
-				oscillator_t * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
-				if(NULL != is_channel_has_note_array){
-					is_channel_has_note_array[p_oscillator->voice] = true;
-				}
-			}
-		}while(0);
-
-		if(CURRENT_TICK() == s_fetched_tick_message.tick){
-			process_midi_message(s_fetched_tick_message);
-			SET_TICK_MESSAGE_NULL(s_fetched_tick_message);
-
-			s_fetched_event_tick = get_next_event_triggering_tick();
-		}
-
-		if(CURRENT_TICK() == s_fetched_event_tick){
-			process_events(CURRENT_TICK());
-			s_fetched_event_tick = NULL_TICK;
-		}
-
-		if(true == is_reach_end_midi_message_index){
+		if(target_midi_message_index == s_midi_messge_index){
 			break;
+		}
+
+		fetch_midi_tick_message(s_midi_messge_index, &s_fetched_tick_message);
+		if(true == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
+			break;
+		}
+		s_midi_messge_index += 1;
+
+		CONSUME_FETCHED_TICK_MESSAGE(s_fetched_tick_message);
+		if(max_occupied_oscillator_number < get_occupied_oscillator_number()){
+			max_occupied_oscillator_number = get_occupied_oscillator_number();
 		}
 	}
 
 	int ret = 0;
 	do
 	{
-		if(TO_LAST_MESSAGE_INDEX == end_midi_message_index){
+		if(target_midi_message_index != s_midi_messge_index){
+
+			if(TO_LAST_MESSAGE_INDEX != target_midi_message_index){
+				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: chase_midi_messages sought = %ddoes not meet targeted = %d\r\n",
+								s_midi_messge_index, target_midi_message_index);
+				ret = -1;
+				break;
+			}
 			CHIPTUNE_PRINTF(cDeveloping, "max_occupied_oscillator_number = %d\r\n",
 							max_occupied_oscillator_number);
-			break;
 		}
 
-		if(end_midi_message_index != s_midi_messge_index){
-			CHIPTUNE_PRINTF(cDeveloping, "WARNING :: chase_midi_messages sought = %ddoes not meet targeted = %d\r\n",
-							s_midi_messge_index, end_midi_message_index);
-			ret = -1;
+		int16_t oscillator_index = get_occupied_oscillator_head_index();
+		int16_t const occupied_oscillator_number = get_occupied_oscillator_number();
+		for(int16_t i = 0; i < occupied_oscillator_number; i++){
+			oscillator_t * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
+			do {
+				if(true == IS_NOTE_ON(p_oscillator->state_bits)){
+					break;
+				}
+				if(false == IS_NOTE_OFF_HOLD(p_oscillator)){
+					break;
+				}
+				put_event(EventTypeDeactivate, oscillator_index, CURRENT_TICK());
+			} while(0);
+			oscillator_index = get_occupied_oscillator_next_index(oscillator_index);
 		}
 	}while(0);
 	SET_CHIPTUNE_PRINTF_ENABLED(true);
 
 	return ret;
+}
+
+/**********************************************************************************/
+static int collect_ending_instruments(int8_t instrument_code_array[MIDI_MAX_CHANNEL_NUMBER])
+{
+	if(true == is_push_mode()){
+		return INT_MIN;
+	}
+	if(NULL == instrument_code_array){
+		return -1;
+	}
+
+	bool is_channel_has_note_array[MIDI_MAX_CHANNEL_NUMBER];
+	memset(&is_channel_has_note_array[0], false, sizeof(bool) * MIDI_MAX_CHANNEL_NUMBER);
+	for(int8_t voice = 0; voice < MIDI_MAX_CHANNEL_NUMBER; voice++){
+		instrument_code_array[voice] = CHIPTUNE_INSTRUMENT_NOT_SPECIFIED;
+	}
+
+	uint32_t midi_message_index = 0;
+	while(1)
+	{
+		struct _tick_message tick_message;
+		fetch_midi_tick_message(midi_message_index, &tick_message);
+		if(true == IS_NULL_TICK_MESSAGE(tick_message)){
+			break;
+		}
+		midi_message_index += 1;
+
+		union {
+			uint32_t data_as_uint32_t;
+			unsigned char data_as_bytes[4];
+		} u;
+		u.data_as_uint32_t = tick_message.message;
+
+		uint8_t const type = u.data_as_bytes[0] & 0xF0;
+		int8_t const voice = u.data_as_bytes[0] & 0x0F;
+		do
+		{
+			if(MIDI_MESSAGE_NOTE_ON == type){
+				is_channel_has_note_array[voice] = true;
+				break;
+			}
+			if(MIDI_MESSAGE_PROGRAM_CHANGE == type){
+				instrument_code_array[voice] =
+						(midi_value_t)SEVEN_BITS_VALID(u.data_as_bytes[1]);
+				break;
+			}
+		}while(0);
+	}
+
+	for(int8_t voice = 0; voice < MIDI_MAX_CHANNEL_NUMBER; voice++){
+		if(CHIPTUNE_INSTRUMENT_NOT_SPECIFIED != instrument_code_array[voice]){
+			continue;
+		}
+		if(true == is_channel_has_note_array[voice]){
+			continue;
+		}
+		instrument_code_array[voice] = CHIPTUNE_INSTRUMENT_UNUSED_CHANNEL;
+	}
+
+	return 0;
 }
 
 /**********************************************************************************/
@@ -1355,7 +1352,6 @@ void chiptune_finalize(void)
 }
 
 /**********************************************************************************/
-
 void chiptune_prepare_session(uint32_t const resolution)
 {
 	UPDATE_RESOLUTION(resolution);
@@ -1367,16 +1363,10 @@ void chiptune_prepare_session(uint32_t const resolution)
 			break;
 		}
 		is_instrument_to_be_not_specified = true;
-		bool is_channel_has_note_array[MIDI_MAX_CHANNEL_NUMBER];
-		reset_all_channels_to_defaults(true);
-		chase_midi_messages(TO_LAST_MESSAGE_INDEX, &is_channel_has_note_array[0]);
-		for(int8_t voice = 0; voice < MIDI_MAX_CHANNEL_NUMBER; voice++){
-			s_ending_instrument_code_array[voice] = get_channel_controller_pointer_from_index(voice)->instrument_code;
-			if(CHIPTUNE_INSTRUMENT_NOT_SPECIFIED == s_ending_instrument_code_array[voice]){
-				if(false == is_channel_has_note_array[voice]){
-					s_ending_instrument_code_array[voice] = CHIPTUNE_INSTRUMENT_UNUSED_CHANNEL;
-				}
-			}
+		collect_ending_instruments(&s_ending_instrument_code_array[0]);
+		if(0 != chase_midi_messages(TO_LAST_MESSAGE_INDEX)){
+			CHIPTUNE_PRINTF(cDeveloping,
+					"ERROR :: failed to chase MIDI messages while preparing session\r\n");
 		}
 	}while(0);
 	clear_all_oscillators_and_events();
@@ -1410,7 +1400,7 @@ int chiptune_set_current_message_index(uint32_t const message_index)
 	if(true == is_push_mode()){
 		return INT_MIN;
 	}
-	int ret = chase_midi_messages(message_index, NULL);
+	int ret = chase_midi_messages(message_index);
 	RESET_AMPLITUDE_NORMALIZATION_DIVISOR();
 	RESET_REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_SAMPLE_COUNT();
 	return ret;
@@ -1520,9 +1510,8 @@ int16_t chiptune_fetch_16bit_wave(void)
 						int32_t updated_amplitude_normalization_divisor
 								= AMPLITUDE_NORMALIZATION_DIVISOR() - AMPLITUDE_NORMALIZATION_DIVISOR_DECREMENT;
 
-#define IS_NO_MORE_EVENT()							((NULL_TICK == get_next_event_triggering_tick()) ? true : false)
 						bool const is_to_reduce_to_lower_bound_directly =
-								(true == IS_NO_MORE_EVENT() && (int32_t)0 == wave_32bit);
+								(false == is_any_event_pending() && (int32_t)0 == wave_32bit);
 						if(true == is_to_reduce_to_lower_bound_directly){
 							updated_amplitude_normalization_divisor = AMPLITUDE_NORMALIZATION_DIVISOR_RECOVERY_LOWER_BOUND;
 						}

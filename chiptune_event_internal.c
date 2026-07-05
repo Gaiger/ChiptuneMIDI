@@ -427,7 +427,6 @@ static inline bool is_amplitude_to_loudness_percentage_over_threshold(
 }
 
 /**********************************************************************************/
-
 int process_events(uint32_t const tick)
 {
 	while(NO_EVENT != s_queued_event_head_index)
@@ -565,17 +564,6 @@ int process_events(uint32_t const tick)
 
 /**********************************************************************************/
 bool is_any_event_pending(void) { return (0 != s_queued_event_number) ? true : false; }
-
-/**********************************************************************************/
-
-uint32_t get_next_event_triggering_tick(void)
-{
-	if(0 == s_queued_event_number){
-			return NULL_TICK;
-	}
-
-	return get_event_pointer_from_index(s_queued_event_head_index)->triggering_tick;
-}
 
 /**********************************************************************************/
 #define FLOAT_TOLERANCE								(1e-5f)
