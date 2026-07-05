@@ -36,10 +36,6 @@ AudioPlayer::AudioPlayer(int const number_of_channels, int const sampling_rate, 
 /**********************************************************************************/
 AudioPlayer::~AudioPlayer(void)
 {
-	if(QThread::currentThread() != QCoreApplication::instance()->thread()){
-		QObject::disconnect(nullptr, nullptr, this, nullptr);
-		QObject::disconnect(this, nullptr, nullptr, nullptr);
-	}
 	//delete m_p_private;
 }
 

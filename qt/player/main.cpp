@@ -44,11 +44,11 @@ int main(int argc, char* argv[])
 #endif
 	TuneManager *p_tune_manager = new TuneManager(true, sampling_rate, 16);
 	QObject::connect(&app, &QCoreApplication::aboutToQuit,
-					   p_tune_manager, &QObject::deleteLater);
+					   p_tune_manager, &QObject::deleteLater, Qt::BlockingQueuedConnection);
 
 	QThread *p_tune_manager_working_thread = new QThread();
 	QObject::connect(p_tune_manager, &QObject::destroyed,
-					 p_tune_manager_working_thread, &QThread::quit);
+					 p_tune_manager_working_thread, &QThread::quit, Qt::DirectConnection);
 	QObject::connect(p_tune_manager_working_thread, &QThread::finished,
 					 p_tune_manager_working_thread, &QObject::deleteLater);
 	p_tune_manager->QObject::moveToThread(p_tune_manager_working_thread);
@@ -57,5 +57,8 @@ int main(int argc, char* argv[])
 	ChiptuneMidiPlayerWidget chiptune_midi_player_widget(p_tune_manager);
 	chiptune_midi_player_widget.show();
 	chiptune_midi_player_widget.setFocus();
-	return app.exec();
+	int const ret = app.exec();
+
+	p_tune_manager_working_thread->wait();
+	return ret;
 }

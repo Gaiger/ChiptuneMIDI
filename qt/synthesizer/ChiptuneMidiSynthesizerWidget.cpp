@@ -154,7 +154,7 @@ ChiptuneMidiSynthesizerWidget::ChiptuneMidiSynthesizerWidget(TuneManager * p_tun
 
 	QThread *p_audio_player_working_thread = new QThread();
 	QObject::connect(m_p_audio_player, &QObject::destroyed,
-					 p_audio_player_working_thread, &QThread::quit);
+					 p_audio_player_working_thread, &QThread::quit, Qt::DirectConnection);
 	QObject::connect(p_audio_player_working_thread, &QThread::finished,
 					 p_audio_player_working_thread, &QThread::deleteLater);
 	m_p_audio_player->QObject::moveToThread(p_audio_player_working_thread);
