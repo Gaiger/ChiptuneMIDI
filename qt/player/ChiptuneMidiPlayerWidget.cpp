@@ -318,8 +318,6 @@ ChiptuneMidiPlayerWidget::~ChiptuneMidiPlayerWidget()
 	}
 }
 
-/**********************************************************************************/
-
 static QString FormatTimeString(qint64 timeMilliSeconds)
 {
 	qint64 seconds = timeMilliSeconds / 1000;
@@ -766,6 +764,20 @@ void ChiptuneMidiPlayerWidget::showEvent(QShowEvent *event)
 					 p_win_taskbar_progress, &QWinTaskbarProgress::setRange);
 #endif
 #endif
+}
+
+/**********************************************************************************/
+void ChiptuneMidiPlayerWidget::closeEvent(QCloseEvent *event)
+{
+	if(nullptr != m_p_audio_player){
+		m_p_audio_player->Stop();
+	}
+	EjectMidiFile();
+	if(nullptr != m_p_audio_player){
+		QObject::disconnect(m_p_audio_player, nullptr, m_p_tune_manager, nullptr);
+		QObject::disconnect(m_p_tune_manager, nullptr, m_p_audio_player, nullptr);
+	}
+	QWidget::closeEvent(event);
 }
 
 /**********************************************************************************/

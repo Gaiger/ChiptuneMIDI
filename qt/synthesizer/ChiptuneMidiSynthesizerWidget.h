@@ -12,6 +12,7 @@
 #include "SynthesizerSequencerWidget.h"
 
 class WaveChartView;
+class QCloseEvent;
 class QTimerEvent;
 class MidiInputManager;
 class ChannelListWidget;
@@ -48,6 +49,7 @@ private slots:
 										   double envelope_note_off_hold_sustain_duration_in_seconds);
 private:
 	void timerEvent(QTimerEvent *event) Q_DECL_OVERRIDE;
+	void closeEvent(QCloseEvent *event) Q_DECL_OVERRIDE;
 	void UpdateInputPortComboBoxItems(void);
 	void UpdateIndicatorsAndSequencerByMidiMessage(uint32_t const midi_message);
 	void SendAllNotesOffMessages(void);

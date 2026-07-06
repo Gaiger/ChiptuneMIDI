@@ -427,6 +427,20 @@ void ChiptuneMidiSynthesizerWidget::timerEvent(QTimerEvent *event)
 }
 
 /**********************************************************************************/
+void ChiptuneMidiSynthesizerWidget::closeEvent(QCloseEvent *event)
+{
+	if(nullptr != m_p_midi_input_manager){
+		m_p_midi_input_manager->ClosePort();
+	}
+	if(nullptr != m_p_audio_player){
+		m_p_audio_player->Stop();
+		QObject::disconnect(m_p_audio_player, nullptr, m_p_tune_manager, nullptr);
+		QObject::disconnect(m_p_tune_manager, nullptr, m_p_audio_player, nullptr);
+	}
+	QWidget::closeEvent(event);
+}
+
+/**********************************************************************************/
 void ChiptuneMidiSynthesizerWidget::HandleChannelOutputEnabled(int channel_index, bool is_enabled)
 {
 	m_p_tune_manager->SetChannelOutputEnabled(channel_index, is_enabled);

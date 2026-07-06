@@ -19,6 +19,7 @@ class WaveChartView;
 class PlayerSequencerWidget;
 class MidSongManager;
 class ChannelListWidget;
+class QCloseEvent;
 
 class ChiptuneMidiPlayerWidget : public QWidget
 {
@@ -32,6 +33,7 @@ private:
 	bool eventFilter(QObject *watched, QEvent *event) Q_DECL_OVERRIDE;
 	void timerEvent(QTimerEvent *event) Q_DECL_OVERRIDE;
 	void showEvent(QShowEvent *event) Q_DECL_OVERRIDE;
+	void closeEvent(QCloseEvent *event) Q_DECL_OVERRIDE;
 
 	void dragEnterEvent(QDragEnterEvent* event) Q_DECL_OVERRIDE;
 	void dragMoveEvent(QDragMoveEvent* event) Q_DECL_OVERRIDE;
