@@ -465,7 +465,6 @@ static int process_timely_midi_message_and_events(void)
 
 	while(1)
 	{
-		bool is_to_exit_loop = false;
 		do
 		{
 			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
@@ -474,24 +473,26 @@ static int process_timely_midi_message_and_events(void)
 			fetch_midi_tick_message(s_midi_messge_index, &s_fetched_tick_message);
 			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
 				s_midi_messge_index += 1;
-				break;
 			}
-
-			if(true == is_any_event_pending()){
-				break;
-			}
-
-			if(0 == process_ending(CURRENT_TICK())){
-				s_is_tune_ending = true;
-			}
-			is_to_exit_loop = true;
 		}while(0);
 
-		if(true == is_to_exit_loop){
-			break;
-		}
+		bool is_to_exit_loop = true;
+		do
+		{
+			if(false == IS_NULL_TICK_MESSAGE(s_fetched_tick_message)){
+				if(CURRENT_TICK() >= s_fetched_tick_message.tick){
+					is_to_exit_loop = false;
+				}
+				break;
+			}
 
-		if(CURRENT_TICK() < s_fetched_tick_message.tick){
+			if(false == is_any_event_pending()){
+				if(0 == process_ending(CURRENT_TICK())){
+					s_is_tune_ending = true;
+				}
+			}
+		}while(0);
+		if(true == is_to_exit_loop){
 			break;
 		}
 
