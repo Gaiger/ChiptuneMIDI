@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdbool.h>
 #ifdef _MSC_VER
 #include <malloc.h>
 #endif
@@ -125,6 +126,8 @@ MAYBE_UNUSED_FUNCTION static inline char const * const get_percussion_name_strin
 uint32_t get_sampling_rate(void);
 uint32_t get_resolution(void);
 float get_playing_tempo(void);
+bool is_stereo(void);
+bool is_processing_left_channel(void);
 
 uint16_t calculate_phase_increment_from_pitch(float const pitch_in_semitones);
 

@@ -24,8 +24,10 @@ enum
 	WaveformSquare				= 0,
 	WaveformTriangle			= 1,
 	WaveformSaw					= 2,
-	WaveformSine				= 3,
-	WaveformNoise				= 4,
+	WaveformNoise				= 3,
+#ifdef _ENABLE_SINE_WAVEFORM
+	WaveformSine				= 4,
+#endif
 };
 
 enum

@@ -2,20 +2,18 @@
 #include <string.h>
 #include <limits.h>
 #include <stdlib.h>
-#define _USE_MATH_DEFINES
-#include <math.h>
 
 #include "chiptune_common_internal.h"
 #include "chiptune_printf_internal.h"
 #include "chiptune_oscillator_internal.h"
 #include "chiptune_channel_controller_internal.h"
 #include "chiptune_event_internal.h"
-#include "chiptune_envelope_internal.h"
 #include "chiptune_version_internal.h"
 
 #include "chiptune_midi_note_internal.h"
 #include "chiptune_midi_control_change_internal.h"
 #include "chiptune_midi_effect_internal.h"
+#include "chiptune_generate_wave_internal.h"
 
 #include "chiptune.h"
 
@@ -150,11 +148,6 @@ static uint32_t s_current_tick = 0;
 
 #endif
 
-#define SINE_TABLE_LENGTH							(2048)
-static int16_t s_sine_table[SINE_TABLE_LENGTH]		= {0};
-
-/**********************************************************************************/
-
 static chiptune_lock_callback_t s_handler_lock = NULL;
 static void const *s_p_handler_lock_user_data = NULL;
 static chiptune_pull_midi_message_callback_t s_handler_pull_midi_message = NULL;
@@ -186,11 +179,11 @@ static inline bool is_push_mode() { return (NULL == s_handler_pull_midi_message)
 
 /**********************************************************************************/
 
-static inline bool is_stereo() { return s_is_stereo;}
+bool is_stereo(void) { return s_is_stereo;}
 
 /**********************************************************************************/
 
-static inline bool is_processing_left_channel() { return s_is_processing_left_channel; }
+bool is_processing_left_channel(void) { return s_is_processing_left_channel; }
 
 /**********************************************************************************/
 
@@ -514,391 +507,6 @@ static inline int process_timely_midi_events(void)
 
 	process_events(CURRENT_TICK());
 	return 0;
-}
-
-/**********************************************************************************/
-#define NORMALIZE_VIBRATO_PHASE_INCREMENT(VALUE)	DIVIDE_BY_128(DIVIDE_BY_128(((int32_t)(VALUE))))
-
-#define VIBRATO_PHASE_INCREMENT(MODULATION_WHEEL, MAX_VIBRATO_PHASE_INCREMENT, VIBRATO_TABLE_VALUE) \
-	NORMALIZE_VIBRATO_PHASE_INCREMENT( \
-		(MAX_VIBRATO_PHASE_INCREMENT) * ((MODULATION_WHEEL) * (VIBRATO_TABLE_VALUE)) )
-
-void perform_vibrato(oscillator_t * const p_oscillator)
-{
-	do {
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-
-		if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-			break;
-		}
-
-		channel_controller_t *p_channel_controller = get_channel_controller_pointer_from_index(p_oscillator->voice);
-		normalized_midi_level_t const modulation_wheel = p_channel_controller->modulation_wheel;
-		if(0 >= modulation_wheel){
-			break;
-		}
-
-		p_oscillator->current_phase +=
-				VIBRATO_PHASE_INCREMENT(modulation_wheel, p_oscillator->max_vibrato_phase_increment,
-										p_channel_controller->p_vibrato_phase_table[p_oscillator->vibrato_table_index]);
-		p_oscillator->vibrato_same_index_count += 1;
-		if(p_channel_controller->vibrato_same_index_number == p_oscillator->vibrato_same_index_count){
-			p_oscillator->vibrato_same_index_count = 0;
-			p_oscillator->vibrato_table_index = REMAINDER_OF_DIVIDE_BY_CHANNEL_CONTROLLER_LOOKUP_TABLE_LENGTH(
-						p_oscillator->vibrato_table_index + 1);
-		}
-	} while(0);
-}
-
-/**********************************************************************************/
-
-void perform_melodic_envelope(oscillator_t * const p_oscillator)
-{
-	do {
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-		if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-			break;
-		}
-
-		update_melodic_envelope(p_oscillator);
-	} while(0);
-}
-
-/**********************************************************************************/
-
-void perform_percussion(oscillator_t * const p_oscillator)
-{
-	do {
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-		if(false == (true == IS_PERCUSSION_OSCILLATOR(p_oscillator))){
-			break;
-		}
-
-		update_percussion_envelope(p_oscillator);
-	}while(0);
-}
-
-/**********************************************************************************/
-
-static inline int16_t obtain_sine_wave(uint16_t const phase)
-{
-#define DIVIDE_BY_UINT16_MAX_PLUS_ONE(VALUE)		(((int32_t)(VALUE)) >> 16)
-	return s_sine_table[DIVIDE_BY_UINT16_MAX_PLUS_ONE(phase * SINE_TABLE_LENGTH)];
-}
-
-/**********************************************************************************/
-
-static uint16_t s_noise_random_seed = 1;
-
-static uint16_t generate_lfsr15_random(void)
-{
-	uint8_t feedback;
-	/*hardware chiptune project version :*/
-	feedback=((s_noise_random_seed >> 13) & 1)^((s_noise_random_seed >> 14) & 1 );
-	s_noise_random_seed = (s_noise_random_seed<<1) + feedback;
-	s_noise_random_seed &= 0x7fff;
-	/*
-	 * NES version :
-	 * feedback = ((s_noise_random_seed >> 0) & 1) ^ ((s_noise_random_seed >> 1) & 1);
-	 * s_noise_random_seed  = (s_noise_random_seed >> 1) + (feedback << 14) ;
-	 */
-	return s_noise_random_seed;
-}
-
-static uint16_t generate_waveform_noise_value(void)
-{
-	return MULTIPLY_BY_2(generate_lfsr15_random()) - INT16_MAX_PLUS_1;
-}
-
-/**********************************************************************************/
-
-#define SINE_WAVE(PHASE)							(obtain_sine_wave(PHASE))
-
-void update_mono_wave_amplitude(oscillator_t * const p_oscillator)
-{
-	do
-	{
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-
-		channel_controller_t const *p_channel_controller
-				= get_channel_controller_pointer_from_index(p_oscillator->voice);
-
-		int8_t waveform = p_channel_controller->waveform;
-		uint16_t critical_phase = p_channel_controller->duty_cycle_critical_phase;
-		if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-			percussion_t const * const p_percussion = get_percussion_pointer_from_key(p_oscillator->note);
-			waveform = p_percussion->waveform[p_oscillator->percussion_waveform_segment_index];
-			critical_phase = INT16_MAX_PLUS_1;
-		}
-		uint16_t current_phase_advanced_by_quarter_cycle
-				= p_oscillator->current_phase + DIVIDE_BY_2(INT16_MAX_PLUS_1);
-
-		int16_t wave = 0;
-		switch(waveform)
-		{
-		case WaveformSquare:
-			wave = (critical_phase > p_oscillator->current_phase)
-					? INT16_MAX : -INT16_MAX_PLUS_1;
-			break;
-		case WaveformTriangle:
-			do {
-				if(INT16_MAX_PLUS_1 > current_phase_advanced_by_quarter_cycle){
-					wave = -INT16_MAX_PLUS_1 + MULTIPLY_BY_2(current_phase_advanced_by_quarter_cycle);
-					break;
-				}
-				wave = INT16_MAX - MULTIPLY_BY_2(current_phase_advanced_by_quarter_cycle - INT16_MAX_PLUS_1);
-			} while(0);
-			break;
-		case WaveformSaw:
-			wave = -INT16_MAX_PLUS_1 + current_phase_advanced_by_quarter_cycle;
-			break;
-		case WaveformSine:
-			wave = SINE_WAVE(p_oscillator->current_phase);
-			break;
-		case WaveformNoise:
-			wave = (int16_t)generate_waveform_noise_value();
-			break;
-		default:
-			CHIPTUNE_PRINTF(cDeveloping, "ERROR :: waveform = %d in %s\r\n ",
-							waveform, __func__);
-			wave = 0;
-			break;
-		}
-		p_oscillator->current_phase += p_oscillator->base_phase_increment;
-
-		p_oscillator->mono_wave_amplitude = wave * (int32_t)p_oscillator->amplitude;
-	} while(0);
-}
-
-/**********************************************************************************/
-void process_tremolo(oscillator_t * const p_oscillator)
-{
-	do {
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-		if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-			break;
-		}
-		channel_controller_t const * const p_channel_controller
-				= get_channel_controller_pointer_from_index(p_oscillator->voice);
-		if(0 == p_channel_controller->tremolo){
-			break;
-		}
-
-#define TREMOLO_DEPTH_LEVEL(MODULATION, TREMOLO)			DIVIDE_BY_256((uint32_t)(MODULATION) * (TREMOLO))
-		uint16_t const tremolo_depth_level = TREMOLO_DEPTH_LEVEL(
-					p_channel_controller->p_tremolo_lookup_table[p_oscillator->tremolo_table_index],
-					p_channel_controller->tremolo);
-#define TREMOLO_ATTENUATION(DEPTH_LEVEL)			DIVIDE_BY_2(DEPTH_LEVEL)
-#define TREMOLO_GAIN(DEPTH_LEVEL)					(INT8_MAX_PLUS_1 - (TREMOLO_ATTENUATION(DEPTH_LEVEL)))
-		uint16_t const tremolo_gain = TREMOLO_GAIN(tremolo_depth_level);
-
-#define TREMOLO_WAVE_AMPLITUDE(WAVE_AMPLITUDE, GAIN) \
-	((int32_t)DIVIDE_BY_128((int64_t)(WAVE_AMPLITUDE) * (GAIN)))
-		p_oscillator->mono_wave_amplitude =
-				TREMOLO_WAVE_AMPLITUDE(p_oscillator->mono_wave_amplitude, tremolo_gain);
-
-		p_oscillator->tremolo_same_index_count += 1;
-		if(p_channel_controller->tremolo_same_index_number == p_oscillator->tremolo_same_index_count){
-			p_oscillator->tremolo_same_index_count = 0;
-			p_oscillator->tremolo_table_index = REMAINDER_OF_DIVIDE_BY_CHANNEL_CONTROLLER_LOOKUP_TABLE_LENGTH(
-						p_oscillator->tremolo_table_index + 1);
-		}
-	} while(0);
-}
-
-/**********************************************************************************/
-// Phaser low-frequency oscillation level uses 256 as full scale.
-#define PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL_FULL_SCALE_BIT_NUMBER	(8)
-#define PHASER_ALLPASS_COEFFICIENT_RANGE_LEVEL_BIT_NUMBER				(5)
-#define PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL_DESCALE_BIT_NUMBER \
-	(PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL_FULL_SCALE_BIT_NUMBER - PHASER_ALLPASS_COEFFICIENT_RANGE_LEVEL_BIT_NUMBER)
-
-#define DESCALE_PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL(LEVEL) \
-	((LEVEL) >> PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL_DESCALE_BIT_NUMBER)
-#define DESCALE_REMAINING_PHASER_LOW_FREQUENCY_OSCILLATION_SCALE(VALUE) \
-	((VALUE) >> PHASER_ALLPASS_COEFFICIENT_RANGE_LEVEL_BIT_NUMBER)
-
-#define SCALE_TO_PHASER_ALLPASS_COEFFICIENT_RANGE(LEVEL, RANGE) \
-	DESCALE_REMAINING_PHASER_LOW_FREQUENCY_OSCILLATION_SCALE( \
-		DESCALE_PHASER_LOW_FREQUENCY_OSCILLATION_LEVEL(LEVEL) * (RANGE))
-
-static inline uint8_t calculate_phaser_allpass_coefficient(
-		uint8_t const * const p_phaser_low_frequency_oscillation_lookup_table,
-		uint16_t const phaser_table_index,
-		int const stage_index)
-{
-#define PHASER_ALLPASS_MIN_COEFFICIENT				(32)
-#define PHASER_ALLPASS_COEFFICIENT_RANGE			(40)
-#define PHASER_ALLPASS_STAGE_COEFFICIENT_DELTA		(12)
-	uint8_t const phaser_low_frequency_oscillation_level
-			= p_phaser_low_frequency_oscillation_lookup_table[phaser_table_index];
-	uint16_t coefficient = (uint16_t)(PHASER_ALLPASS_MIN_COEFFICIENT
-									  + SCALE_TO_PHASER_ALLPASS_COEFFICIENT_RANGE(
-											phaser_low_frequency_oscillation_level,
-											PHASER_ALLPASS_COEFFICIENT_RANGE)
-									  + stage_index * PHASER_ALLPASS_STAGE_COEFFICIENT_DELTA);
-	return SATURATE_TO_INT8_MAX(coefficient);
-}
-
-/**********************************************************************************/
-#define ALLPASS_FILTER_OUTPUT(INPUT, STATE, COEFFICIENT) \
-	((STATE) - DIVIDE_BY_128((int64_t)(COEFFICIENT) * (INPUT)))
-
-#define ALLPASS_FILTER_STATE(INPUT, OUTPUT, COEFFICIENT) \
-	((INPUT) + DIVIDE_BY_128((int64_t)(OUTPUT) * (COEFFICIENT)))
-
-static inline void apply_allpass_filter_to_wave_amplitude(int32_t * const p_wave_amplitude,
-										int32_t * const p_filter_state,
-										uint8_t const coefficient)
-{
-	int32_t const input = *p_wave_amplitude;
-	int32_t const output = ALLPASS_FILTER_OUTPUT(input, *p_filter_state, coefficient);
-
-	*p_filter_state = ALLPASS_FILTER_STATE(input, output, coefficient);
-	*p_wave_amplitude = output;
-}
-
-/**********************************************************************************/
-void process_phaser_filter(oscillator_t * const p_oscillator)
-{
-	do {
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-		if(MidiEffectPhaser != p_oscillator->midi_effect_association){
-			break;
-		}
-		phaser_filter_state_t * const p_filter_state = get_phaser_filter_state_pointer(p_oscillator);
-		if(NULL == p_filter_state){
-			break;
-		}
-		channel_controller_t const * const p_channel_controller
-				= get_channel_controller_pointer_from_index(p_oscillator->voice);
-		for(int i = 0; i < PHASER_ALLPASS_STAGE_NUMBER; i++){
-			uint8_t const coefficient = calculate_phaser_allpass_coefficient(
-					p_channel_controller->p_phaser_low_frequency_oscillation_lookup_table,
-					p_filter_state->table_index, i);
-			apply_allpass_filter_to_wave_amplitude(&p_oscillator->mono_wave_amplitude,
-								 &p_filter_state->allpass_stage_states[i], coefficient);
-		}
-		p_filter_state->same_index_count += 1;
-		if(p_channel_controller->phaser_same_index_number == p_filter_state->same_index_count){
-			p_filter_state->same_index_count = 0;
-			p_filter_state->table_index = REMAINDER_OF_DIVIDE_BY_CHANNEL_CONTROLLER_LOOKUP_TABLE_LENGTH(
-						p_filter_state->table_index + 1);
-		}
-	} while(0);
-}
-
-/**********************************************************************************/
-
-#define PANNED_WAVE_AMPLITUDE(MONO_WAVE_AMPLITUDE, PANNING_WEIGHT) \
-	DIVIDE_BY_128((int64_t)(MONO_WAVE_AMPLITUDE) * (PANNING_WEIGHT))
-
-int32_t generate_panned_wave_amplitude(oscillator_t const * const p_oscillator)
-{
-	int32_t pannel_wave_amplitude = p_oscillator->mono_wave_amplitude;
-	do {
-		if(false == is_stereo()){
-			break;
-		}
-
-		channel_controller_t const * const p_channel_controller
-				= get_channel_controller_pointer_from_index(p_oscillator->voice);
-		/*
-		 * MIDI pan is [0, 127], while the panning calculation uses [0, 128].
-		 *
-		 * Keep the center continuous and unique:
-		 *
-		 *   pan 63  -> R63  / L65
-		 *   pan 64  -> R64  / L64
-		 *   pan 65  -> R65  / L63
-		 *
-		 * The mapping is symmetric up to the last regular pair:
-		 *
-		 *   pan 3   -> R3   / L125    <=>    pan 125 -> R125 / L3
-		 *
-		 * Then stretch only the hard-right end to reach full scale:
-		 *
-		 *   pan 126 -> R127 / L1
-		 *   pan 127 -> R128 / L0
-		 *
-		 * Therefore only the outermost two pairs lose perfect symmetry:
-		 *
-		 *   pan 2   -> R2   / L126    <=>    pan 126 -> R127 / L1
-		 *   pan 1   -> R1   / L127    <=>    pan 127 -> R128 / L0
-		 *
-		 * The hard-left end is already full scale:
-		 *
-		 *   pan 0   -> R0   / L128
-		 */
-		uint8_t panning_weight = p_channel_controller->pan;
-		panning_weight += (MIDI_SEVEN_BITS_MAX_VALUE - 1) <= p_channel_controller->pan;
-		if(true == is_processing_left_channel()){
-			panning_weight = 2 * MIDI_SEVEN_BITS_CENTER_VALUE - panning_weight;
-		}
-		pannel_wave_amplitude
-				= PANNED_WAVE_AMPLITUDE(p_oscillator->mono_wave_amplitude, panning_weight);
-	} while(0);
-
-	return pannel_wave_amplitude;
-}
-
-/**********************************************************************************/
-static int32_t generate_32bit_wave(void)
-{
-	int32_t accumulated_wave_amplitude = 0;
-	int16_t oscillator_index = get_occupied_oscillator_head_index();
-	int16_t const occupied_oscillator_number = get_occupied_oscillator_number();
-	for(int16_t k = 0; k < occupied_oscillator_number; k++){
-		oscillator_t * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
-		do {
-			if(false == get_channel_controller_pointer_from_index(p_oscillator->voice)->is_output_enabled){
-				break;
-			}
-			if(false == IS_ACTIVATED(p_oscillator->state_bits)){
-				break;
-			}
-
-			perform_vibrato(p_oscillator);
-			perform_melodic_envelope(p_oscillator);
-			perform_percussion(p_oscillator);
-
-			update_mono_wave_amplitude(p_oscillator);
-			process_tremolo(p_oscillator);
-			process_phaser_filter(p_oscillator);
-			int32_t panned_wave_amplitude = generate_panned_wave_amplitude(p_oscillator);
-#define MIX_WAVE_AMPLITUDE_DIVISOR					(256)
-			int32_t const mix_wave_amplitude = panned_wave_amplitude/MIX_WAVE_AMPLITUDE_DIVISOR;
-#ifdef _DEBUG
-			int64_t const accumulated_wave_amplitude_64bit =
-				(int64_t)accumulated_wave_amplitude + mix_wave_amplitude;
-			if(INT32_MAX < accumulated_wave_amplitude_64bit  || INT32_MIN > accumulated_wave_amplitude_64bit){
-				CHIPTUNE_PRINTF(cDeveloping, "mix wave amplitude overflow\r\n");
-			}
-#endif
-			accumulated_wave_amplitude += mix_wave_amplitude;
-		} while(0);
-		oscillator_index = get_occupied_oscillator_next_index(oscillator_index);
-	}
-
-	return accumulated_wave_amplitude;
 }
 
 /**********************************************************************************/
@@ -1340,9 +948,9 @@ int chiptune_initialize(bool const is_stereo, uint32_t const sampling_rate)
 	UPDATE_RESOLUTION(MIDI_DEFAULT_RESOLUTION);
 	UPDATE_TEMPO(MIDI_DEFAULT_TEMPO);
 	SET_REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_SAMPLE_NUMBER(sampling_rate);
-	for(int16_t i = 0; i < SINE_TABLE_LENGTH; i++){
-		s_sine_table[i] = (int16_t)(INT16_MAX * sinf((float)(2.0 * M_PI * i/SINE_TABLE_LENGTH)));
-	}
+#ifdef _ENABLE_SINE_WAVEFORM
+	initialize_sine_wave_table();
+#endif
 	initialize_channel_controllers();
 	return 0;
 }

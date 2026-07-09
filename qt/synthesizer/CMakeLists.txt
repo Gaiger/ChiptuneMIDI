@@ -38,6 +38,7 @@ set(ENGINE
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_effect_internal.c
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_note_internal.c
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_control_change_internal.c
+    ${CHIPTUNE_ROOT_DIR}/chiptune_generate_wave_internal.c
     ${CHIPTUNE_ROOT_DIR}/chiptune.c
 
     ${CHIPTUNE_ROOT_DIR}/chiptune_config_internal.h
@@ -52,6 +53,7 @@ set(ENGINE
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_effect_internal.h
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_note_internal.h
     ${CHIPTUNE_ROOT_DIR}/chiptune_midi_control_change_internal.h
+    ${CHIPTUNE_ROOT_DIR}/chiptune_generate_wave_internal.h
     ${CHIPTUNE_ROOT_DIR}/chiptune.h
 )
 
