@@ -861,24 +861,8 @@ int32_t generate_panned_wave_amplitude(oscillator_t const * const p_oscillator)
 }
 
 /**********************************************************************************/
-#define MIX_WAVE_AMPLITUDE_DIVISOR					(256)
-
 static int32_t generate_32bit_wave(void)
 {
-	do
-	{
-		if(true == is_stereo()
-				&& false == is_processing_left_channel()){
-			break;
-		}
-
-		if(true == is_push_mode()){
-			process_timely_midi_events();
-			break;
-		}
-		process_timely_midi_message_and_events();
-	}while(0);
-
 	int32_t accumulated_wave_amplitude = 0;
 	int16_t oscillator_index = get_occupied_oscillator_head_index();
 	int16_t const occupied_oscillator_number = get_occupied_oscillator_number();
@@ -900,6 +884,7 @@ static int32_t generate_32bit_wave(void)
 			process_tremolo(p_oscillator);
 			process_phaser_filter(p_oscillator);
 			int32_t panned_wave_amplitude = generate_panned_wave_amplitude(p_oscillator);
+#define MIX_WAVE_AMPLITUDE_DIVISOR					(256)
 			int32_t const mix_wave_amplitude = panned_wave_amplitude/MIX_WAVE_AMPLITUDE_DIVISOR;
 #ifdef _DEBUG
 			int64_t const accumulated_wave_amplitude_64bit =
@@ -912,6 +897,38 @@ static int32_t generate_32bit_wave(void)
 		} while(0);
 		oscillator_index = get_occupied_oscillator_next_index(oscillator_index);
 	}
+
+	return accumulated_wave_amplitude;
+}
+
+/**********************************************************************************/
+static int32_t chiptune_fetch_32bit_wave(void)
+{
+	if(true == is_push_mode()){
+		if(NULL == s_handler_lock){
+			return (int32_t)0;
+		}
+	}
+
+	if(true == is_push_mode()){
+		s_handler_lock(true, s_p_handler_lock_user_data);
+	}
+
+	do
+	{
+		if(true == is_stereo()
+				&& false == is_processing_left_channel()){
+			break;
+		}
+
+		if(true == is_push_mode()){
+			process_timely_midi_events();
+			break;
+		}
+		process_timely_midi_message_and_events();
+	}while(0);
+
+	int32_t const wave = generate_32bit_wave();
 
 	do
 	{
@@ -933,22 +950,6 @@ static int32_t generate_32bit_wave(void)
 		swap_processing_channel();
 	}
 
-	return accumulated_wave_amplitude;
-}
-
-/**********************************************************************************/
-static int32_t chiptune_fetch_32bit_wave(void)
-{
-	if(true == is_push_mode()){
-		if(NULL == s_handler_lock){
-			return (int32_t)0;
-		}
-	}
-
-	if(true == is_push_mode()){
-		s_handler_lock(true, s_p_handler_lock_user_data);
-	}
-	int32_t const wave = generate_32bit_wave();
 	if(true == is_push_mode()){
 		s_handler_lock(false, s_p_handler_lock_user_data);
 	}
