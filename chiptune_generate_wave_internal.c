@@ -333,30 +333,33 @@ int32_t generate_panned_wave_amplitude(oscillator_t const * const p_oscillator)
 		 *
 		 * Keep the center continuous and unique:
 		 *
-		 *   pan 63  -> R63  / L65
-		 *   pan 64  -> R64  / L64
-		 *   pan 65  -> R65  / L63
+		 *   pan 63  -> L65  / R63
+		 *   pan 64  -> L64  / R64
+		 *   pan 65  -> L63  / R65
+		 *   :
+		 *   pan 4   -> L124 / R4      <=>    pan 124 -> L4   / R124
+		 *   pan 3   -> L125 / R3      <=>    pan 125 -> L3   / R125
 		 *
-		 * The mapping is symmetric up to the last regular pair:
+		 * The largest even pan value is not MIDI_SEVEN_BITS_MAX_VALUE,
+		 * so the right panning weight needs an offset from the largest even pan value:
 		 *
-		 *   pan 3   -> R3   / L125    <=>    pan 125 -> R125 / L3
+		 *   (MIDI_SEVEN_BITS_MAX_VALUE / 2) * 2 = 126
 		 *
-		 * Then stretch only the hard-right end to reach full scale:
+		 * The left end keeps going without adjustment:
 		 *
-		 *   pan 126 -> R127 / L1
-		 *   pan 127 -> R128 / L0
+		 *   pan 2   -> L126 / R2
+		 *   pan 1   -> L127 / R1
+		 *   pan 0   -> L128 / R0
 		 *
-		 * Therefore only the outermost two pairs lose perfect symmetry:
+		 * But the right end needs the offset to reach full scale:
 		 *
-		 *   pan 2   -> R2   / L126    <=>    pan 126 -> R127 / L1
-		 *   pan 1   -> R1   / L127    <=>    pan 127 -> R128 / L0
-		 *
-		 * The hard-left end is already full scale:
-		 *
-		 *   pan 0   -> R0   / L128
+		 *   pan 126 -> L1   / R127
+		 *   pan 127 -> L0   / R128
 		 */
-		uint8_t panning_weight = p_channel_controller->pan;
-		panning_weight += (MIDI_SEVEN_BITS_MAX_VALUE - 1) <= p_channel_controller->pan;
+#define ASYMMETRIC_PANNING_THRESHOLD				((MIDI_SEVEN_BITS_MAX_VALUE / 2) * 2)
+#define RIGHT_PANNING_WEIGHT_OFFSET(PAN)			(ASYMMETRIC_PANNING_THRESHOLD <= (PAN))
+#define RIGHT_PANNING_WEIGHT(PAN)					((PAN) + RIGHT_PANNING_WEIGHT_OFFSET(PAN))
+		uint8_t panning_weight = RIGHT_PANNING_WEIGHT(p_channel_controller->pan);
 		if(true == is_processing_left_channel()){
 			panning_weight = 2 * MIDI_SEVEN_BITS_CENTER_VALUE - panning_weight;
 		}
