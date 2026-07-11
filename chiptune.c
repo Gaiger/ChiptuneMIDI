@@ -1120,8 +1120,13 @@ int16_t chiptune_fetch_16bit_wave(void)
 						int32_t updated_amplitude_normalization_divisor
 								= AMPLITUDE_NORMALIZATION_DIVISOR() - AMPLITUDE_NORMALIZATION_DIVISOR_DECREMENT;
 
-						bool const is_to_reduce_to_lower_bound_directly =
-								(false == is_any_event_pending() && (int32_t)0 == wave_32bit);
+						bool is_to_reduce_to_lower_bound_directly = false;
+						if(true == is_push_mode()){
+							if(false == is_any_event_pending() && (int32_t)0 == wave_32bit)
+							{
+								is_to_reduce_to_lower_bound_directly = true;
+							}
+						}
 						if(true == is_to_reduce_to_lower_bound_directly){
 							updated_amplitude_normalization_divisor = AMPLITUDE_NORMALIZATION_DIVISOR_RECOVERY_LOWER_BOUND;
 						}
