@@ -885,13 +885,26 @@ static void reset_percussion_timbre_from_index(int8_t const percussion_key)
 	case MetronomeClick:
 		start_frequency = 1000;
 		end_frequency = 950;
-		total_druation_time_in_second = 0.06f;
+		total_druation_time_in_second = 0.07f;
+		p_percussion->waveform[last_waveform_segment_index] = WaveformNoise;
+		waveform_duration_time_in_second[last_waveform_segment_index] = 0.01f; last_waveform_segment_index += 1;
 		p_percussion->waveform[last_waveform_segment_index] = WaveformTriangle;
 		waveform_duration_time_in_second[last_waveform_segment_index] = 0.04f; last_waveform_segment_index += 1;
 		p_percussion->waveform[last_waveform_segment_index] = WaveformNoise;
 		p_percussion->is_implemented = true;
 		break;
-
+	case MetronomeBell:
+		start_frequency = 7200;
+		end_frequency = 7150;
+		total_druation_time_in_second = 0.80f;
+		p_percussion->p_phase_sweep_table = s_gaussian_decline_table;
+		p_percussion->waveform[last_waveform_segment_index] = WaveformNoise;
+		waveform_duration_time_in_second[last_waveform_segment_index] = 0.015f; last_waveform_segment_index += 1;
+		p_percussion->waveform[last_waveform_segment_index] = WaveformTriangle;
+		waveform_duration_time_in_second[last_waveform_segment_index] = 0.60f; last_waveform_segment_index += 1;
+		p_percussion->waveform[last_waveform_segment_index] = WaveformNoise;
+		p_percussion->is_implemented = true;
+		break;
 	case Shaker:
 		total_druation_time_in_second = 0.06f;
 		p_percussion->p_amplitude_envelope_table = s_fermi_decline_table;
@@ -958,6 +971,19 @@ static void reset_percussion_timbre_from_index(int8_t const percussion_key)
 		p_percussion->waveform[last_waveform_segment_index] = WaveformNoise;
 		p_percussion->is_implemented = true;
 		break;
+	case HighQ:
+	case ScratchPush:
+	case SquareClick:
+	case HighTimbale:
+	case LowTimbale:
+	case HighAgogo:
+	case LowAgogo:
+	case ShortWhistle:
+	case LongWhistle:
+	case ShortGuiro:
+	case LongGuiro:
+	case MuteCuica:
+	case OpenCuica:
 	default:
 		//CHIPTUNE_PRINTF(cMidiNote, "percussion note = %d NOT IMPLEMENT YET\r\n", index);
 		start_frequency = 150;
