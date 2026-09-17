@@ -88,7 +88,7 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 
 	do {
 		if(EventTypeActivate == event_type){
-			int cooperative_oscillator_number = 0;
+			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
 						WITHOUT_EFFECT(MidiEffectDetune | MidiEffectChorus), primary_oscillator_index);
@@ -138,7 +138,7 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 	} while(0);
 
 	{
-		int effect_subordinate_oscillator_number = 0;
+		int16_t effect_subordinate_oscillator_number = 0;
 		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectDetune,
 																				 primary_oscillator_index);
 		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
@@ -248,7 +248,7 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 
 	do {
 		if(EventTypeActivate == event_type){
-			int cooperative_oscillator_number = 0;
+			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
 						WITHOUT_EFFECT(MidiEffectChorus|MidiEffectDetune), primary_oscillator_index);
@@ -302,7 +302,7 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 
 	uint32_t const chorus_delta_tick = calculate_chorus_delta_tick(p_channel_controller->chorus);
 	{
-		int effect_subordinate_oscillator_number = 0;
+		int16_t effect_subordinate_oscillator_number = 0;
 		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectChorus,
 																				 primary_oscillator_index);
 		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
@@ -337,7 +337,7 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 
 	do {
 		if(EventTypeActivate == event_type){
-			int cooperative_oscillator_number = 0;
+			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
 						WITHOUT_EFFECT(MidiEffectPhaser), primary_oscillator_index);
@@ -377,7 +377,7 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 	} while(0);
 
 	{
-		int effect_subordinate_oscillator_number = 0;
+		int16_t effect_subordinate_oscillator_number = 0;
 		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectPhaser,
 																				 primary_oscillator_index);
 		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
@@ -456,7 +456,7 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 
 	do {
 		if(EventTypeActivate == event_type){
-			int cooperative_oscillator_number = 0;
+			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
 						WITHOUT_EFFECT(MidiEffectReverb), primary_oscillator_index);
@@ -507,7 +507,7 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 
 	uint32_t const reverb_delta_tick = calculate_reverb_delta_tick(p_channel_controller->reverb);
 	{
-		int effect_subordinate_oscillator_number = 0;
+		int16_t effect_subordinate_oscillator_number = 0;
 		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectReverb,
 																				 primary_oscillator_index);
 		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);

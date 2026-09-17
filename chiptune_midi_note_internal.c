@@ -159,7 +159,7 @@ static int process_note_off_hold(int16_t const primary_oscillator_index)
 		return 1;
 	}
 
-	int cooperative_oscillator_number = 0;
+	int16_t cooperative_oscillator_number = 0;
 	cooperative_oscillator_number += 1;
 	cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(MidiEffectAll,
 																			 primary_oscillator_index);

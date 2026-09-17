@@ -1079,8 +1079,7 @@ int16_t calculate_all_subordinate_oscillator_number(uint8_t const midi_effect_ty
 }
 
 /**********************************************************************************/
-
-int collect_subordinate_oscillator_indexes(uint8_t const midi_effect_type, int16_t const root_oscillator_index,
+int16_t collect_subordinate_oscillator_indexes(uint8_t const midi_effect_type, int16_t const root_oscillator_index,
 										   int16_t * const p_subordinate_indexes)
 {
 	oscillator_t * const p_root_oscillator
