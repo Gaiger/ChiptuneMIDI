@@ -27,10 +27,10 @@
 /**********************************************************************************/
 /**********************************************************************************/
 
-enum
+enum // EventType private extensions
 {
-	EVENT_UNQUEUED =  -1,
-	EVENT_DISCARD = (EventTypeMax + 1),
+	EventTypeUnqueued = -1,
+	EventTypeDiscard = EventTypeMax + 1,
 };
 
 typedef struct _event
@@ -106,7 +106,7 @@ static int allocate_and_append_event_pool(void)
 			break;
 		}
 		for(int16_t i = 0; i < EVENT_POOL_CAPACITY; i++){
-			p_new_appending_event_pool->events[i].type = EVENT_UNQUEUED;
+			p_new_appending_event_pool->events[i].type = EventTypeUnqueued;
 		}
 
 		s_event_pool_pointer_table[s_number_of_event_pool] = p_new_appending_event_pool;
@@ -156,7 +156,7 @@ static void mark_all_events_unused(void)
 	for(int16_t j = 0; j < s_number_of_event_pool; j++){
 		event_pool_t * const p_event_pool = s_event_pool_pointer_table[j];
 		for(int16_t i = 0; i < EVENT_POOL_CAPACITY; i++){
-			p_event_pool->events[i].type = EVENT_UNQUEUED;
+			p_event_pool->events[i].type = EventTypeUnqueued;
 		}
 	}
 	s_queued_event_number = 0;
@@ -208,8 +208,8 @@ static int check_queued_event_list(uint32_t const tick)
 		uint32_t previous_tick = 0;
 		for(int16_t i = 0; i < s_queued_event_number; i++){
 			event_t * const p_event = get_event_pointer_from_index(event_index);
-			if(EVENT_UNQUEUED == p_event->type){
-				CHIPTUNE_PRINTF(cDeveloping, "ERROR:: event %d is EVENT_UNQUEUED but on the list\r\n", event_index);
+			if(EventTypeUnqueued == p_event->type){
+				CHIPTUNE_PRINTF(cDeveloping, "ERROR:: event %d is EventTypeUnqueued but on the list\r\n", event_index);
 				is_listing_error_occur = true;
 			}
 			if(previous_tick > p_event->triggering_tick){
@@ -271,7 +271,7 @@ int put_event(int8_t const type, int16_t const oscillator_index, uint32_t const 
 	do {
 		int16_t current_index;
 		for(current_index = 0; current_index < get_event_capacity(); current_index++){
-			if(EVENT_UNQUEUED == get_event_pointer_from_index(current_index)->type){
+			if(EventTypeUnqueued == get_event_pointer_from_index(current_index)->type){
 				break;
 			}
 		}
@@ -476,13 +476,13 @@ int process_events(uint32_t const tick)
 			do {
 #if(0)
 				if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-					put_event(EVENT_DISCARD, p_head_event->oscillator_index, event_tick);
+					put_event(EventTypeDiscard, p_head_event->oscillator_index, event_tick);
 					break;
 				}
 #endif
 				/*It does not a matter there is a postponement to discard the resting oscillator*/
 				switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
-				put_event(EVENT_DISCARD, p_head_event->oscillator_index,
+				put_event(EventTypeDiscard, p_head_event->oscillator_index,
 					event_tick + p_channel_controller->envelope_release_tick_number);
 			} while(0);
 			break;
@@ -517,7 +517,7 @@ int process_events(uint32_t const tick)
 							get_event_additional_string(s_queued_event_head_index));
 			SET_DEACTIVATED(p_oscillator->state_bits);
 			break;
-		case EVENT_DISCARD:
+		case EventTypeDiscard:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, DISCARD oscillator = %d, voice = %d, note = %d, amplitude = %1.2f%% of loudness %s\r\n",
 							event_tick, p_head_event->oscillator_index,
@@ -552,7 +552,7 @@ int process_events(uint32_t const tick)
 			CHIPTUNE_PRINTF(cDeveloping, "ERROR :: UNKOWN event type = %d\r\n");
 			break;
 		}
-		p_head_event->type = EVENT_UNQUEUED;
+		p_head_event->type = EventTypeUnqueued;
 		s_queued_event_head_index = p_head_event->next_event_index;
 		s_queued_event_number -= 1;
 	}
