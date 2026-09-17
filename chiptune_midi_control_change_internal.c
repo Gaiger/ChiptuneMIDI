@@ -281,9 +281,9 @@ static void process_cc_expression(uint32_t const tick, int8_t const voice, midi_
 /**********************************************************************************/
 static void process_cc_damper_pedal(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
-	bool is_damper_pedal_on = (value < MIDI_SEVEN_BITS_CENTER_VALUE) ? false : true;
+	bool is_damper_pedal_on = (MIDI_SEVEN_BITS_CENTER_VALUE > value) ? false : true;
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_DAMPER_PEDAL(%d) :: voice = %d, %s\r\n",
-					tick, MIDI_CC_DAMPER_PEDAL, voice, is_damper_pedal_on? "on" : "off");
+					tick, MIDI_CC_DAMPER_PEDAL, voice, is_damper_pedal_on ? "on" : "off");
 
 	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
 	p_channel_controller->is_damper_pedal_on = is_damper_pedal_on;
@@ -322,12 +322,12 @@ static void process_cc_damper_pedal(uint32_t const tick, int8_t const voice, mid
 /**********************************************************************************/
 static void process_cc_sostenuto_pedal(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
-	bool is_sostenuto_pedal_on = (value < MIDI_SEVEN_BITS_CENTER_VALUE) ? false : true;
+	bool is_sostenuto_pedal_on = (MIDI_SEVEN_BITS_CENTER_VALUE > value) ? false : true;
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_SOSTENUTO_PEDAL(%d) :: voice = %d, %s\r\n",
-					tick, MIDI_CC_SOSTENUTO_PEDAL, voice, is_sostenuto_pedal_on? "on" : "off");
+					tick, MIDI_CC_SOSTENUTO_PEDAL, voice, is_sostenuto_pedal_on ? "on" : "off");
 
 	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
-	if(is_sostenuto_pedal_on == p_channel_controller->is_sostenuto_pedal_on){
+	if(p_channel_controller->is_sostenuto_pedal_on == is_sostenuto_pedal_on){
 		return ;
 	}
 
@@ -387,9 +387,9 @@ static void process_cc_sostenuto_pedal(uint32_t const tick, int8_t const voice, 
 /**********************************************************************************/
 static void process_cc_soft_pedal(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
-	bool is_soft_pedal_on = (value < MIDI_SEVEN_BITS_CENTER_VALUE) ? false : true;
+	bool is_soft_pedal_on = (MIDI_SEVEN_BITS_CENTER_VALUE > value) ? false : true;
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_SOFT_PEDAL(%d) :: voice = %d, %s\r\n",
-					tick, MIDI_CC_SOFT_PEDAL, voice, is_soft_pedal_on? "on" : "off");
+					tick, MIDI_CC_SOFT_PEDAL, voice, is_soft_pedal_on ? "on" : "off");
 	get_channel_controller_pointer_from_index(voice)->is_soft_pedal_on = is_soft_pedal_on;
 }
 

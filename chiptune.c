@@ -897,12 +897,12 @@ static uint32_t s_reduce_amplitude_normalization_divisor_sample_count = 0;
 														s_reduce_amplitude_normalization_divisor_sample_count += 1; \
 													}while(0)
 #define IS_TO_REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR() \
-													(((AMPLITUDE_NORMALIZATION_DIVISOR() > AMPLITUDE_NORMALIZATION_DIVISOR_RECOVERY_LOWER_BOUND) \
-														&& (REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_SAMPLE_NUMBER() <= s_reduce_amplitude_normalization_divisor_sample_count)) \
-														? true : false)
+											(((AMPLITUDE_NORMALIZATION_DIVISOR() > AMPLITUDE_NORMALIZATION_DIVISOR_RECOVERY_LOWER_BOUND) \
+												&& (REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_SAMPLE_NUMBER() <= s_reduce_amplitude_normalization_divisor_sample_count)) \
+												? true : false)
 #define IS_OUTPUT_AMPLITUDE_BELOW_THRESHOLD(WAVE_AMPLITUDE) \
-													((REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_OUTPUT_AMPLITUDE_THRESHOLD > abs(WAVE_AMPLITUDE)) \
-														? true : false)
+											((REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_OUTPUT_AMPLITUDE_THRESHOLD > abs(WAVE_AMPLITUDE)) \
+												? true : false)
 
 static uint32_t s_reduce_amplitude_normalization_divisor_sample_number = (UINT16_MAX + 1);
 #define SET_REDUCE_AMPLITUDE_NORMALIZATION_DIVISOR_SAMPLE_NUMBER(SAMPLE_NUMBER) \
@@ -1143,9 +1143,7 @@ int16_t chiptune_fetch_16bit_wave(void)
 										/ (float)updated_amplitude_normalization_divisor);
 						CHIPTUNE_PRINTF(cDeveloping,
 										"%sreduce AMPLITUDE_NORMALIZATION_DIVISOR to %d (%+1.2f dB)\r\n",
-										(true == is_to_reduce_to_lower_bound_directly)
-											? "directly "
-											: "",
+										true == is_to_reduce_to_lower_bound_directly ? "directly " : "",
 										AMPLITUDE_NORMALIZATION_DIVISOR(), recovery_step_in_db);
 #endif
 						break;
