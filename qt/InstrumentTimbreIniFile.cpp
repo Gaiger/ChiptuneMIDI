@@ -17,7 +17,7 @@
 																}
 
 /******************************************************************************/
-static int GetInstrumentCode(QString const& name_string)
+static int8_t GetInstrumentCode(QString const& name_string)
 {
 	if(name_string == GetInstrumentNameString(CHIPTUNE_INSTRUMENT_NOT_SPECIFIED)){
 		return CHIPTUNE_INSTRUMENT_NOT_SPECIFIED;
@@ -327,7 +327,7 @@ int InstrumentTimbreIniFile::ReadTimbres(QMap<int8_t, instrument_timbre_t> * con
 	int ret = 0;
 	QStringList const instrument_name_strings = m_settings.childGroups();
 	for(QString const& instrument_name_string : instrument_name_strings){
-		int const instrument_code = GetInstrumentCode(instrument_name_string);
+		int8_t const instrument_code = GetInstrumentCode(instrument_name_string);
 		if(INSTRUMENT_CODE_UNKNOWN == instrument_code){
 			qWarning() << "Instrument timbre unknown instrument:" << instrument_name_string;
 			ret = 1;
@@ -335,7 +335,7 @@ int InstrumentTimbreIniFile::ReadTimbres(QMap<int8_t, instrument_timbre_t> * con
 		}
 
 		instrument_timbre_t read_instrument_timbre = {};
-		int const read_ret = ReadTimbre((int8_t)instrument_code,
+		int const read_ret = ReadTimbre(instrument_code,
 										&read_instrument_timbre.waveform,
 										&read_instrument_timbre.envelope_attack_curve,
 										&read_instrument_timbre.envelope_attack_duration_in_seconds,
@@ -352,7 +352,7 @@ int InstrumentTimbreIniFile::ReadTimbres(QMap<int8_t, instrument_timbre_t> * con
 		}else if(0 > read_ret){
 			return read_ret;
 		}
-		p_instrument_timbres->insert((int8_t)instrument_code, read_instrument_timbre);
+		p_instrument_timbres->insert(instrument_code, read_instrument_timbre);
 	}
 
 	return ret;
