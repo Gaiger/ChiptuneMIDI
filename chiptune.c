@@ -428,6 +428,7 @@ static int force_free_remaining_oscillators(uint32_t const tick)
 int process_ending(uint32_t const tick)
 {
 	int ret = 0;
+	// Return a positive value when events have been put for remaining oscillators.
 	ret += force_free_note_off_hold_oscillators(tick);
 	ret += force_free_remaining_oscillators(tick);
 	if(0 == ret){
