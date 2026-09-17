@@ -164,7 +164,7 @@ TuneManager::TuneManager(bool const is_stereo,
 
 	chiptune_set_lock_callback(TuneManagerPrivate::ChiptuneLockCallback, m_p_private);
 	chiptune_set_pull_message_callback(nullptr, m_p_private);
-	chiptune_initialize( 2 == m_p_private->m_number_of_channels ? true : false,
+	chiptune_initialize(is_stereo,
 						 (uint32_t)m_p_private->m_sampling_rate);
 	chiptune_prepare_session(MIDI_DEFAULT_RESOLUTION);
 }
