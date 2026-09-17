@@ -17,8 +17,12 @@
 /******************************************************************************/
 static void *grow_array(void *p_ptr, size_t const elem_size, size_t *p_capacity)
 {
-	size_t const new_capacity = (*p_capacity == 0) ? 64 : (*p_capacity * 2);
+#define INITIAL_ARRAY_CAPACITY						(64)
+	size_t new_capacity = INITIAL_ARRAY_CAPACITY;
 	void *p_new_ptr;
+	if(0 != *p_capacity){
+		new_capacity = *p_capacity * 2;
+	}
 
 	p_new_ptr = realloc(p_ptr, elem_size * new_capacity);
 	if (NULL == p_new_ptr) {
@@ -31,7 +35,12 @@ static void *grow_array(void *p_ptr, size_t const elem_size, size_t *p_capacity)
 /******************************************************************************/
 static int read_exact(FILE *p_fp, void *p_buffer, size_t const size)
 {
-	return (fread(p_buffer, 1, size, p_fp) == size) ? MID_RESULT_OK : MID_RESULT_ERROR_IO;
+	size_t const read_size = fread(p_buffer, 1, size, p_fp);
+	int ret = MID_RESULT_ERROR_IO;
+	if(size == read_size){
+		ret = MID_RESULT_OK;
+	}
+	return ret;
 }
 
 /******************************************************************************/
