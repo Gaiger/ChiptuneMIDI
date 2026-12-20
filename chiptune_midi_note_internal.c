@@ -125,6 +125,97 @@ static int process_note_on_message(uint32_t const tick, int8_t const voice,
 	RESET_STATE_BITES(p_oscillator->state_bits);
 	SET_NOTE_ON(p_oscillator->state_bits);
 	p_oscillator->current_phase = 0;
+	do{
+		if(MIDI_PERCUSSION_CHANNEL == voice){
+			break;
+		}
+		if(WaveformSquare != p_channel_controller->waveform){
+			break;
+		}
+		/*
+		 * 零. Fourier series from Wikipedia, "Pulse wave":
+		 * https://en.wikipedia.org/wiki/Pulse_wave#Frequency-domain_representation
+		 *
+		 *     x(t) = A*d + (2*A/pi) * sum(n = 1 to infinity)
+		 *                  [(1/n) * sin(pi*n*d) * cos(n*omega*t)]
+		 *
+		 * 壹. Find the target pulse center.
+		 *
+		 * Pulse center: 0 -> theta_c
+		 *     cos(n*omega*t) -> cos(n*(omega*t - theta_c))
+		 *
+		 * Fundamental (n = 1):
+		 *
+		 * Identity:
+		 *     cos(omega*t - theta_c)
+		 *       = sin(omega*t - theta_c + pi/2)
+		 *
+		 * Requirement (target phase phi_desired):
+		 *     sin(omega*t - theta_c + pi/2) = sin(omega*t + phi_desired)
+		 *
+		 * Therefore:
+		 *     -theta_c + pi/2 = phi_desired
+		 *     theta_c = pi/2 - phi_desired
+		 *
+		 * 貳. Account for the original pulse center in this implementation.
+		 *
+		 *     theta_original : original pulse center
+		 *     phi_shift      : additional phase shift required to move
+		 *                      the original pulse center to theta_c,
+		 *                      i.e., f(theta - phi_shift)
+		 *     theta_c        : target pulse center
+		 *
+		 * Thus,
+		 *     theta_c   = theta_original + phi_shift
+		 * and theta_c   = pi/2 - phi_desired
+		 *  => phi_shift = pi/2 - phi_desired - theta_original
+		 *
+		 *     Duty    theta_original  phi_shift
+		 *     50%         pi/2        pi/2 - phi_desired -   pi/2
+		 *     25%         pi/4        pi/2 - phi_desired -   pi/4
+		 *     75%       3*pi/4        pi/2 - phi_desired - 3*pi/4
+		 *     12.5%       pi/8        pi/2 - phi_desired -   pi/8
+		 *
+		 * NOTE: theta_original = pi * duty_cycle, where duty_cycle is 'd' in
+		 *       Wikipedia's formula.
+		 *
+		 * 參. Align the pulse fundamental with the triangle fundamental.
+		 *
+		 * In this implementation, the triangle wave starts at zero
+		 * and rises. Its fundamental is therefore in phase with sin(omega*t).
+		 *
+		 * Thus,
+		 *     sin(omega*t + phi_desired) = sin(omega*t)
+		 *  => phi_desired = 0
+		 *
+		 *     Duty    phi_shift (degrees)    Original -> Target
+		 *     50%     90 -  90   =   0       ++++---- -> ++++----
+		 *     25%     90 -  45   = +45       ++------ -> -++-----
+		 *     75%     90 - 135   = -45       ++++++-- -> +++++--+
+		 *     12.5%   90 -  22.5 = +67.5     +------- -> -+------ (approx.)
+		 *
+		 * Waveform shift:
+		 *     f(omega*t - phi_shift)
+		 *
+		 * Phase accumulator implementation:
+		 *     f(omega*t + initial_phase)
+		 *
+		 * Therefore:
+		 *     initial_phase = -phi_shift
+		 *                   = theta_original - pi/2
+		 *
+		 *     theta_original = pi * duty_cycle
+		 *                    = (2*pi) * duty_cycle / 2
+		 *
+		 * In phase units (2*pi radians = one_turn = UINT16_MAX + 1 units):
+		 *     theta_original = one_turn * duty_cycle / 2
+		 *                    = duty_cycle_critical_phase / 2
+		 *
+		 *     initial_phase = duty_cycle_critical_phase / 2 - one_turn / 4
+		 */
+		p_oscillator->current_phase = (uint16_t)(
+				DIVIDE_BY_2(p_channel_controller->duty_cycle_critical_phase) - DIVIDE_BY_4(UINT16_MAX + 1));
+	}while(0);
 	p_oscillator->loudness = calculate_loudness(velocity, p_channel_controller->volume,
 											  p_channel_controller->pressure, p_channel_controller->expression,
 											  p_channel_controller->breath, p_channel_controller->is_soft_pedal_on);
