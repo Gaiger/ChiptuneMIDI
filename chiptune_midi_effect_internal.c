@@ -312,7 +312,7 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 		for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
 			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick + (jj + 1) * chorus_delta_tick);
 			jj += 1;
-			jj /= CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
+			jj %= CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
 		}
 	}
 
@@ -522,7 +522,7 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 			put_event(event_type, effect_subordinate_oscillator_indexes[i],
 					  tick + (jj + 1) * reverb_delta_tick);
 			jj += 1;
-			jj /= REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
+			jj %= REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
 		}
 	}
 	return 0;
