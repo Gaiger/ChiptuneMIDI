@@ -497,6 +497,10 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 					associate_oscillator_indexes[i] = oscillator_index;
 					p_oscillator->loudness = loudnesses[1 + i];
 					p_oscillator->midi_effect_association = MidiEffectReverb;
+					// Alternate reflection polarity (-, +, -) to reduce DC buildup on asymmetric pulses.
+					if(0 == i % 2){
+						SET_INVERTED_POLARITY(p_oscillator->state_bits);
+					}
 				}
 				store_associate_oscillator_indexes(MidiEffectReverb, cooperative_oscillator_indexes[k],
 											   &associate_oscillator_indexes[0]);

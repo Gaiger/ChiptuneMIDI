@@ -395,7 +395,11 @@ int32_t generate_32bit_wave(void)
 			process_phaser_filter(p_oscillator);
 			int32_t panned_wave_amplitude = generate_panned_wave_amplitude(p_oscillator);
 #define MIX_WAVE_AMPLITUDE_DIVISOR					(256)
-			int32_t const mix_wave_amplitude = panned_wave_amplitude/MIX_WAVE_AMPLITUDE_DIVISOR;
+#define ZERO_ONE_TO_PLUS_MINUS_ONE(VALUE)			(1 - MULTIPLY_BY_2(VALUE))
+#define GET_POLARITY_BIT(STATE_BITS)				(((STATE_BITS) >> STATE_INVERTED_POLARITY_BIT) & 0x01)
+#define POLARITY(BIT)								ZERO_ONE_TO_PLUS_MINUS_ONE(BIT)
+			int32_t mix_wave_amplitude = panned_wave_amplitude/MIX_WAVE_AMPLITUDE_DIVISOR;
+			mix_wave_amplitude *= POLARITY(GET_POLARITY_BIT(p_oscillator->state_bits));
 #ifdef _DEBUG
 			int64_t const accumulated_wave_amplitude_64bit =
 				(int64_t)accumulated_wave_amplitude + mix_wave_amplitude;

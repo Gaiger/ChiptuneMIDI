@@ -125,6 +125,10 @@ union{
 #define SET_NOTE_OFF(STATE_BITS)					( (STATE_BITS) &= (~(0x01 << STATE_NOTE_BIT)) )
 #define IS_NOTE_ON(STATE_BITS)						(((0x01 << STATE_NOTE_BIT) & (STATE_BITS) ) ? true : false)
 
+#define STATE_INVERTED_POLARITY_BIT					(6)
+#define SET_INVERTED_POLARITY(STATE_BITS)			( (STATE_BITS) |= (0x01 << STATE_INVERTED_POLARITY_BIT) )
+#define IS_INVERTED_POLARITY(STATE_BITS)			(((0x01 << STATE_INVERTED_POLARITY_BIT) & (STATE_BITS)) ? true : false)
+
 #define IS_PRIMARY_OSCILLATOR(OSCILLATOR_POINTER) \
 	( ( (true == IS_PERCUSSION_OSCILLATOR(OSCILLATOR_POINTER)) \
 	|| (MidiEffectNone == (OSCILLATOR_POINTER)->midi_effect_association)) ? true : false)
