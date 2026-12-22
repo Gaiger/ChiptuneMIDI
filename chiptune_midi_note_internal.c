@@ -133,6 +133,22 @@ static int process_note_on_message(uint32_t const tick, int8_t const voice,
 			break;
 		}
 		/*
+		 * Center the positive pulse on the triangle wave's peak at pi/2.
+		 *
+		 * cell = one_turn / 16 = pi/8. The bar marks pi/2.
+		 *
+		 *     Duty    Original               Aligned               initial_phase
+		 *     50%     ++++|++++ ---- ---- -> ++++|++++ ---- ----     0
+		 *     25%     ++++|---- ---- ---- -> --++|++-- ---- ----    -2 * cell
+		 *     75%     ++++|++++ ++++ ---- -> ++++|++++ ++-- --++    +2 * cell
+		 *     12.5%   ++--|---- ---- ---- -> ---+|+--- ---- ----    -3 * cell
+		 *
+		 * In this implementation, one_turn = (UINT16_MAX + 1).
+		 * Thus, cell = DIVIDE_BY_16(UINT16_MAX + 1).
+		 *
+		 *
+		 * Below is the general derivation of fundamental phase alignment.
+		 *
 		 * 零. Fourier series from Wikipedia, "Pulse wave":
 		 * https://en.wikipedia.org/wiki/Pulse_wave#Frequency-domain_representation
 		 *
@@ -188,11 +204,12 @@ static int process_note_on_message(uint32_t const tick, int8_t const voice,
 		 *     sin(omega*t + phi_desired) = sin(omega*t)
 		 *  => phi_desired = 0
 		 *
-		 *     Duty    phi_shift (degrees)    Original -> Target
-		 *     50%     90 -  90   =   0       ++++---- -> ++++----
-		 *     25%     90 -  45   = +45       ++------ -> -++-----
-		 *     75%     90 - 135   = -45       ++++++-- -> +++++--+
-		 *     12.5%   90 -  22.5 = +67.5     +------- -> -+------ (approx.)
+		 *     cell = one_turn / 16 = pi/8
+		 *     Duty    phi_shift (radians)        phi_shift      Original               Target
+		 *     50%     pi/2 -   pi/2 =       0      0            ++++|++++ ---- ---- -> ++++|++++ ---- ----
+		 *     25%     pi/2 -   pi/4 =   +pi/4     +2 * cell     ++++|---- ---- ---- -> --++|++-- ---- ----
+		 *     75%     pi/2 - 3*pi/4 =   -pi/4     -2 * cell     ++++|++++ ++++ ---- -> ++++|++++ ++-- --++
+		 *     12.5%   pi/2 -   pi/8 = +3*pi/8     +3 * cell     ++--|---- ---- ---- -> ---+|+--- ---- ----
 		 *
 		 * Waveform shift:
 		 *     f(omega*t - phi_shift)
