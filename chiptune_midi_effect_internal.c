@@ -439,6 +439,97 @@ static int16_t const s_reverb_loudness_proportional_coefficients \
 	{ 10, 9, 6, 7}, // ReverbEffectProfileCave
 };
 
+/*
+ * Frequency response of the reverb oscillators.
+ *
+ * 零. Relative amplitudes of the reflections.
+ *
+ * Let r = (CC91 + 1) / 128 for nonzero CC91.
+ *
+ * For ReverbEffectProfileAudioRoom, ignoring integer truncation,
+ * the loudness distribution in units of enhanced_loudness / 32 is
+ *
+ *     primary      : 32 - (8 + 6 + 4) * r
+ *     reflection 1 : 8 * r
+ *     reflection 2 : 6 * r
+ *     reflection 3 : 4 * r
+ *
+ * Taking the primary oscillator as the reference and accounting
+ * for the alternating polarity,
+ *
+ *     c0 =  1
+ *     c1 = -8*r / (32 - 18*r)
+ *     c2 = +6*r / (32 - 18*r)
+ *     c3 = -4*r / (32 - 18*r)
+ *
+ * 壹. Superposition of the primary wave and its reflections.
+ *
+ * Let tau be the time interval between successive reflections.
+ * For a steady tone, model each reflection as a delayed copy of x(t).
+ *
+ *     y(t) = sum(k = 0 to 3) ck * x(t - k*tau)
+ *
+ * For a single frequency component,
+ *
+ *     x(t) = sin(omega*t)
+ *     theta = omega*tau
+ *
+ * Thus,
+ *
+ *     y(t) =      sin(omega*t)
+ *          + c1 * sin(omega*t - theta)
+ *          + c2 * sin(omega*t - 2*theta)
+ *          + c3 * sin(omega*t - 3*theta)
+ *
+ * 貳. Frequency response.
+ *
+ * Let X(omega) and Y(omega) be the complex amplitudes at angular
+ * frequency omega of the primary wave x(t) and the superposed
+ * waveform y(t), respectively.
+ *
+ * Applying the Fourier transform,
+ *
+ *     Y(omega) = X(omega) * sum(k = 0 to 3) ck * exp(-j*k*omega*tau)
+ *
+ * For X(omega) != 0,
+ *
+ *     H(omega) = Y(omega) / X(omega)
+ *              = 1 + c1 * exp(-j*theta)
+ *                  + c2 * exp(-j*2*theta)
+ *                  + c3 * exp(-j*3*theta)
+ *
+ * The amplitude gain relative to the primary oscillator is
+ *
+ *     G(omega) = |Y(omega)| / |X(omega)|
+ *              = |H(omega)|
+ *
+ *     G(omega) > 1 : constructive interference
+ *     G(omega) < 1 : destructive interference
+ *
+ * 參. Numerical examples.
+ *
+ * Let CC91 = 88, ignoring MIDI tick quantization.
+ *
+ *     r   = (88 + 1) / 128
+ *     tau = (0.150 / 3) * r = 0.034765625 seconds
+ *
+ *     c0 =  1
+ *     c1 = -0.285485
+ *     c2 = +0.214114
+ *     c3 = -0.142743
+ *
+ *     omega = 2*pi*f
+ *     gain_dB = 20 * log10(G(omega))
+ *
+ *     Note    f (Hz)    G(omega)     dB      G(2*omega)    dB
+ *     E2       82.41     0.9062    -0.856      0.8023    -1.914
+ *     C3      130.81     1.5704    +3.920      0.8803    -1.108
+ *     G#3     207.65     0.8290    -1.629      1.5244    +3.662
+ *     E4      329.63     1.5909    +4.033      0.8621    -1.289
+ *     C5      523.25     0.8684    -1.226      1.2568    +1.985
+ *     G#5     830.61     0.9027    -0.889      0.8003    -1.934
+ *     E6     1318.51     0.8991    -0.924      0.9414    -0.524
+ */
 static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 								 int8_t const voice, midi_value_t const note,
 								 normalized_midi_level_t const velocity,
