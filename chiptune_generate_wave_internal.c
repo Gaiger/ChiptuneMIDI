@@ -153,8 +153,126 @@ void update_mono_wave_amplitude(oscillator_t * const p_oscillator)
 		switch(waveform)
 		{
 		case WaveformSquare:
-			wave = (critical_phase > p_oscillator->current_phase)
-					? INT16_MAX : -INT16_MAX_PLUS_1;
+			do {
+				/*
+				 * Center the positive pulse on the triangle wave's peak at pi/2.
+				 *
+				 * cell = one_turn / 16 = pi/8. The bar marks pi/2.
+				 *
+				 *     Duty    Original               Aligned               -phi_shift
+				 *     50%     ++++|++++ ---- ---- -> ++++|++++ ---- ----     0
+				 *     25%     ++++|---- ---- ---- -> --++|++-- ---- ----    -2 * cell
+				 *     75%     ++++|++++ ++++ ---- -> ++++|++++ ++-- --++    +2 * cell
+				 *     12.5%   ++--|---- ---- ---- -> ---+|+--- ---- ----    -3 * cell
+				 *
+				 * cell = one_turn / 16 = DIVIDE_BY_8(INT16_MAX_PLUS_1).
+				 *
+				 * Thus, the phase adjustments are
+				 *     0,
+				 *     -DIVIDE_BY_4(INT16_MAX_PLUS_1),
+				 *     +DIVIDE_BY_4(INT16_MAX_PLUS_1) and
+				 *     -3 * DIVIDE_BY_8(INT16_MAX_PLUS_1),
+				 * respectively.
+				 *
+				 *
+				 * Below is the general derivation of fundamental phase alignment.
+				 *
+				 * 零. Fourier series from Wikipedia, "Pulse wave":
+				 * https://en.wikipedia.org/wiki/Pulse_wave#Frequency-domain_representation
+				 *
+				 *     x(t) = A*d + (2*A/pi) * sum(n = 1 to infinity)
+				 *                  [(1/n) * sin(pi*n*d) * cos(n*omega*t)]
+				 *
+				 * 壹. Find the target pulse center.
+				 *
+				 * Pulse center: 0 -> theta_c
+				 *     cos(n*omega*t) -> cos(n*(omega*t - theta_c))
+				 *
+				 * Fundamental (n = 1):
+				 *
+				 * Identity:
+				 *     cos(omega*t - theta_c)
+				 *       = sin(omega*t - theta_c + pi/2)
+				 *
+				 * Requirement (target phase phi_desired):
+				 *     sin(omega*t - theta_c + pi/2) = sin(omega*t + phi_desired)
+				 *
+				 * Therefore:
+				 *     -theta_c + pi/2 = phi_desired
+				 *     theta_c = pi/2 - phi_desired
+				 *
+				 * 貳. Account for the original pulse center in this implementation.
+				 *
+				 *     theta_original : original pulse center
+				 *     phi_shift      : additional phase shift required to move
+				 *                      the original pulse center to theta_c,
+				 *                      i.e., f(theta - phi_shift)
+				 *     theta_c        : target pulse center
+				 *
+				 * Thus,
+				 *     theta_c   = theta_original + phi_shift
+				 * and theta_c   = pi/2 - phi_desired
+				 *  => phi_shift = pi/2 - phi_desired - theta_original
+				 *
+				 *     Duty    theta_original  phi_shift
+				 *     50%         pi/2        pi/2 - phi_desired -   pi/2
+				 *     25%         pi/4        pi/2 - phi_desired -   pi/4
+				 *     75%       3*pi/4        pi/2 - phi_desired - 3*pi/4
+				 *     12.5%       pi/8        pi/2 - phi_desired -   pi/8
+				 *
+				 * NOTE: theta_original = pi * duty_cycle, where duty_cycle is 'd' in
+				 *       Wikipedia's formula.
+				 *
+				 * 參. Align the pulse fundamental with the triangle fundamental.
+				 *
+				 * In this implementation, the triangle wave starts at zero
+				 * and rises. Its fundamental is therefore in phase with sin(omega*t).
+				 *
+				 * Thus,
+				 *     sin(omega*t + phi_desired) = sin(omega*t)
+				 *  => phi_desired = 0
+				 *
+				 *     cell = one_turn / 16 = pi/8
+				 *     Duty    phi_shift (radians)        phi_shift      Original               Target
+				 *     50%     pi/2 -   pi/2 =       0      0            ++++|++++ ---- ---- -> ++++|++++ ---- ----
+				 *     25%     pi/2 -   pi/4 =   +pi/4     +2 * cell     ++++|---- ---- ---- -> --++|++-- ---- ----
+				 *     75%     pi/2 - 3*pi/4 =   -pi/4     -2 * cell     ++++|++++ ++++ ---- -> ++++|++++ ++-- --++
+				 *     12.5%   pi/2 -   pi/8 = +3*pi/8     +3 * cell     ++--|---- ---- ---- -> ---+|+--- ---- ----
+				 *
+				 * From the phase alignment requirement:
+				 *
+				 *     phi_desired = 0
+				 *     phi_shift = pi/2 - phi_desired - theta_original
+				 *               = pi/2 - 0 - theta_original
+				 *               = pi/2 - theta_original
+				 *
+				 * From the duty cycle:
+				 *
+				 *     theta_original = pi * duty_cycle
+				 *                    = (2*pi) * duty_cycle / 2
+				 *
+				 * In phase units (pi radians = INT16_MAX_PLUS_1 units):
+				 *
+				 *     theta_original = one_turn * duty_cycle / 2
+				 *                    = critical_phase / 2
+				 *
+				 * Waveform shift:
+				 *
+				 *     f(theta - phi_shift) = f(theta_adjusted)
+				 *
+				 * Thus,
+				 *
+				 *     theta_adjusted = theta - phi_shift
+				 *                    = theta + (theta_original - pi/2)
+				 *                    = current_phase + (critical_phase / 2 - INT16_MAX_PLUS_1 / 2)
+				 */
+				uint16_t const current_phase_adjusted_by_duty_cycle
+						= p_oscillator->current_phase
+						+ (DIVIDE_BY_2(critical_phase) - DIVIDE_BY_2(INT16_MAX_PLUS_1));
+
+				wave = (critical_phase > current_phase_adjusted_by_duty_cycle)
+						? INT16_MAX : -INT16_MAX_PLUS_1;
+			} while(0);
 			break;
 		case WaveformTriangle:
 			do {
