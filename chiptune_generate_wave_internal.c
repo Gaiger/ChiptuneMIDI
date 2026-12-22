@@ -148,8 +148,6 @@ void update_mono_wave_amplitude(oscillator_t * const p_oscillator)
 			waveform = p_percussion->waveform[p_oscillator->percussion_waveform_segment_index];
 			critical_phase = INT16_MAX_PLUS_1;
 		}
-		uint16_t current_phase_advanced_by_quarter_cycle
-				= p_oscillator->current_phase + DIVIDE_BY_2(INT16_MAX_PLUS_1);
 
 		int16_t wave = 0;
 		switch(waveform)
@@ -160,6 +158,9 @@ void update_mono_wave_amplitude(oscillator_t * const p_oscillator)
 			break;
 		case WaveformTriangle:
 			do {
+				uint16_t const current_phase_advanced_by_quarter_cycle
+						= p_oscillator->current_phase + DIVIDE_BY_2(INT16_MAX_PLUS_1);
+
 				if(INT16_MAX_PLUS_1 > current_phase_advanced_by_quarter_cycle){
 					wave = -INT16_MAX_PLUS_1 + MULTIPLY_BY_2(current_phase_advanced_by_quarter_cycle);
 					break;
@@ -168,8 +169,13 @@ void update_mono_wave_amplitude(oscillator_t * const p_oscillator)
 			} while(0);
 			break;
 		case WaveformSaw:
-			wave = -INT16_MAX_PLUS_1 + current_phase_advanced_by_quarter_cycle;
+		{
+			uint16_t const current_phase_advanced_by_half_cycle
+					= p_oscillator->current_phase + INT16_MAX_PLUS_1;
+
+			wave = -INT16_MAX_PLUS_1 + current_phase_advanced_by_half_cycle;
 			break;
+		}
 		case WaveformNoise:
 			wave = (int16_t)generate_waveform_noise_value();
 			break;
