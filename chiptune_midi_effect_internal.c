@@ -483,6 +483,9 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 							enhanced_loudness_over_32
 								* s_reverb_loudness_proportional_coefficients[reverb_effect_profile][3]
 						  };
+				for(int16_t i = 1; i <= REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER; i++){
+					loudnesses[i] = MULTIPLY_THEN_DIVIDE_BY_128(loudnesses[i], p_channel_controller->reverb);
+				}
 				loudnesses[0] = enhanced_loudness - (loudnesses[1] + loudnesses[2] + loudnesses[3]);
 				p_cooperative_oscillator->loudness = loudnesses[0];
 
