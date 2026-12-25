@@ -21,6 +21,29 @@
 
 /**********************************************************************************/
 
+static void discard_oscillators(int16_t const oscillator_number, int16_t const * const p_oscillator_indexes)
+{
+	for(int16_t i = 0; i < oscillator_number; i++){
+		discard_oscillator(p_oscillator_indexes[i]);
+	}
+}
+
+/**********************************************************************************/
+
+static int replicate_oscillators(int16_t const original_oscillator_index, int16_t const oscillator_number,
+								 int16_t * const p_replicated_oscillator_indexes)
+{
+	for(int16_t i = 0; i < oscillator_number; i++){
+		if(NULL == replicate_oscillator(original_oscillator_index, &p_replicated_oscillator_indexes[i])){
+			discard_oscillators(i, p_replicated_oscillator_indexes);
+			return -1;
+		}
+	}
+	return 0;
+}
+
+/**********************************************************************************/
+
 #define	DEFAULT_MAX_DETUNE_DETUNE_IN_SEMITONE	(0.5f)
 static float s_max_detune_detune_in_semitones = DEFAULT_MAX_DETUNE_DETUNE_IN_SEMITONE;
 
@@ -86,6 +109,7 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 		return 2;
 	}
 
+	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
 			int16_t cooperative_oscillator_number = 0;
@@ -104,6 +128,13 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 					= {oscillator_detune_in_semitones, -oscillator_detune_in_semitones};
 
 			for(int k = 0; k < cooperative_oscillator_number; k++){
+				int16_t associate_oscillator_indexes[DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
+				ret = replicate_oscillators(cooperative_oscillator_indexes[k], DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER,
+											&associate_oscillator_indexes[0]);
+				if(0 != ret){
+					break;
+				}
+
 				oscillator_t  * const p_cooperative_oscillator
 						= get_oscillator_pointer_from_index(cooperative_oscillator_indexes[k]);
 
@@ -113,25 +144,23 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 				int16_t bucket = enhanced_loudness_over_64 * (1 + DIVIDE_BY_8(effective_detune - 1));
 				int16_t loudnesses[1 + DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER] = { 0, bucket, bucket};
 				loudnesses[0] = enhanced_loudness - (loudnesses[1] + loudnesses[2]);
-				p_cooperative_oscillator->loudness = loudnesses[0];
 
-				int16_t associate_oscillator_indexes[DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
 				for(int16_t i = 0; i < DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER; i++){
-					int16_t oscillator_index;
 					oscillator_t * const p_oscillator
-							= replicate_oscillator(cooperative_oscillator_indexes[k], &oscillator_index);
-					if(NULL == p_oscillator){
-						return -1;
-					}
-					associate_oscillator_indexes[i] = oscillator_index;
+							= get_oscillator_pointer_from_index(associate_oscillator_indexes[i]);
+					p_oscillator->midi_effect_association = MidiEffectDetune;
 					p_oscillator->loudness = loudnesses[i + 1];
 					p_oscillator->pitch_detune_in_semitones
 							+= detunes_in_semitones[i];
 					update_oscillator_phase_increment(p_oscillator);
-					p_oscillator->midi_effect_association = MidiEffectDetune;
 				}
-				store_associate_oscillator_indexes(MidiEffectDetune, cooperative_oscillator_indexes[k],
-											   &associate_oscillator_indexes[0]);
+				ret = store_associate_oscillator_indexes(MidiEffectDetune, cooperative_oscillator_indexes[k],
+														 &associate_oscillator_indexes[0]);
+				if(0 != ret){
+					discard_oscillators(DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, &associate_oscillator_indexes[0]);
+					break;
+				}
+				p_cooperative_oscillator->loudness = loudnesses[0];
 			}
 			break;
 		}
@@ -148,7 +177,7 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick);
 		}
 	}
-	return 0;
+	return ret;
 }
 
 /**********************************************************************************/
@@ -246,6 +275,7 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 		return 2;
 	}
 
+	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
 			int16_t cooperative_oscillator_number = 0;
@@ -260,6 +290,13 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 
 			uint8_t const chorus_effect_profile = ChorusEffectProfileLeadDominant;
 			for(int k = 0; k < cooperative_oscillator_number; k++){
+				int16_t associate_oscillator_indexes[CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
+				ret = replicate_oscillators(cooperative_oscillator_indexes[k], CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER,
+											&associate_oscillator_indexes[0]);
+				if(0 != ret){
+					break;
+				}
+
 				oscillator_t *p_cooperative_oscillator
 						= get_oscillator_pointer_from_index(cooperative_oscillator_indexes[k]);
 				int16_t const loudness = p_cooperative_oscillator->loudness;
@@ -273,28 +310,25 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 							loudness_over_32
 								* s_chorus_loudness_proportional_coefficients[chorus_effect_profile][3]
 						  };
-				loudnesses[0] = loudness -  (loudnesses[1] + loudnesses[2] + loudnesses[3]);;
-				p_cooperative_oscillator->loudness = loudnesses[0];
+				loudnesses[0] = loudness - (loudnesses[1] + loudnesses[2] + loudnesses[3]);
 
-				int16_t associate_oscillator_indexes[CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
 				for(int16_t i = 0; i < CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER; i++){
-					int16_t oscillator_index;
 					oscillator_t * const p_oscillator
-							= replicate_oscillator(cooperative_oscillator_indexes[k], &oscillator_index);
-					if(NULL == p_oscillator){
-						return -1;
-					}
+							= get_oscillator_pointer_from_index(associate_oscillator_indexes[i]);
+					p_oscillator->midi_effect_association = MidiEffectChorus;
 					p_oscillator->loudness = loudnesses[i + 1];
 					p_oscillator->pitch_detune_in_semitones
 							+= calculate_chorus_detune_in_semitones(
 								p_channel_controller->chorus, s_max_chorus_detune_in_semitones);
 					update_oscillator_phase_increment(p_oscillator);
-
-					associate_oscillator_indexes[i] = oscillator_index;
-					p_oscillator->midi_effect_association = MidiEffectChorus;
 				}
-				store_associate_oscillator_indexes(MidiEffectChorus, cooperative_oscillator_indexes[k],
-											   &associate_oscillator_indexes[0]);
+				ret = store_associate_oscillator_indexes(MidiEffectChorus, cooperative_oscillator_indexes[k],
+														 &associate_oscillator_indexes[0]);
+				if(0 != ret){
+					discard_oscillators(CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, &associate_oscillator_indexes[0]);
+					break;
+				}
+				p_cooperative_oscillator->loudness = loudnesses[0];
 			}
 			break;
 		}
@@ -316,7 +350,7 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 		}
 	}
 
-	return 0;
+	return ret;
 }
 
 /**********************************************************************************/
@@ -335,6 +369,7 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 		return 2;
 	}
 
+	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
 			int16_t cooperative_oscillator_number = 0;
@@ -348,29 +383,39 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 						primary_oscillator_index, &cooperative_oscillator_indexes[1]);
 
 			for(int k = 0; k < cooperative_oscillator_number; k++){
+				int16_t associate_oscillator_indexes[PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
+				ret = replicate_oscillators(cooperative_oscillator_indexes[k], PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER,
+											&associate_oscillator_indexes[0]);
+				if(0 != ret){
+					break;
+				}
+
 				oscillator_t * const p_cooperative_oscillator
 						= get_oscillator_pointer_from_index(cooperative_oscillator_indexes[k]);
 				uint16_t const loudness = p_cooperative_oscillator->loudness;
 				uint16_t const associate_loudness
 						= DIVIDE_BY_16(DIVIDE_BY_64(loudness) * p_channel_controller->phaser) * 3;
 				uint16_t const original_loudness = loudness - associate_loudness;
-				p_cooperative_oscillator->loudness = original_loudness;
 
-				int16_t associate_oscillator_indexes[PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
 				for(int16_t i = 0; i < PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER; i++){
-					int16_t oscillator_index;
 					oscillator_t * const p_oscillator
-							= replicate_oscillator(cooperative_oscillator_indexes[k], &oscillator_index);
-					if(NULL == p_oscillator){
-						return -1;
-					}
-					associate_oscillator_indexes[i] = oscillator_index;
-					p_oscillator->loudness = associate_loudness;
+							= get_oscillator_pointer_from_index(associate_oscillator_indexes[i]);
 					p_oscillator->midi_effect_association = MidiEffectPhaser;
-					attach_phaser_filter_state(p_oscillator);
+					p_oscillator->loudness = associate_loudness;
+					ret = attach_phaser_filter_state(p_oscillator);
+					if(0 != ret){
+						break;
+					}
 				}
-				store_associate_oscillator_indexes(MidiEffectPhaser, cooperative_oscillator_indexes[k],
-												   &associate_oscillator_indexes[0]);
+				if(0 == ret){
+					ret = store_associate_oscillator_indexes(MidiEffectPhaser, cooperative_oscillator_indexes[k],
+															 &associate_oscillator_indexes[0]);
+				}
+				if(0 != ret){
+					discard_oscillators(PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, &associate_oscillator_indexes[0]);
+					break;
+				}
+				p_cooperative_oscillator->loudness = original_loudness;
 			}
 			break;
 		}
@@ -387,7 +432,7 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick);
 		}
 	}
-	return 0;
+	return ret;
 }
 
 /**********************************************************************************/
@@ -545,6 +590,7 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 		return 2;
 	}
 
+	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
 			int16_t cooperative_oscillator_number = 0;
@@ -559,6 +605,13 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 
 			uint8_t const reverb_effect_profile = ReverbEffectProfileAudioRoom;
 			for(int k = 0; k < cooperative_oscillator_number; k++){
+				int16_t associate_oscillator_indexes[REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
+				ret = replicate_oscillators(cooperative_oscillator_indexes[k], REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER,
+											&associate_oscillator_indexes[0]);
+				if(0 != ret){
+					break;
+				}
+
 				oscillator_t  * const p_cooperative_oscillator
 						= get_oscillator_pointer_from_index(cooperative_oscillator_indexes[k]);
 
@@ -578,30 +631,24 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 					loudnesses[i] = MULTIPLY_THEN_DIVIDE_BY_128(loudnesses[i], p_channel_controller->reverb);
 				}
 
-				int16_t associate_oscillator_indexes[REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER];
 				for(int16_t i = 0; i < REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER; i++){
-					int16_t oscillator_index;
 					oscillator_t * const p_oscillator
-							= replicate_oscillator(cooperative_oscillator_indexes[k], &oscillator_index);
-					if(NULL == p_oscillator){
-						for(int16_t kk = 0; kk < i; kk++){
-							discard_oscillator(associate_oscillator_indexes[kk]);
-						}
-						return -1;
-					}
-					associate_oscillator_indexes[i] = oscillator_index;
-					p_oscillator->loudness = loudnesses[1 + i];
+							= get_oscillator_pointer_from_index(associate_oscillator_indexes[i]);
 					p_oscillator->midi_effect_association = MidiEffectReverb;
+					p_oscillator->loudness = loudnesses[1 + i];
 					// Alternate reflection polarity (-, +, -) to reduce DC buildup on asymmetric pulses.
 					if(0 == i % 2){
 						SET_INVERTED_POLARITY(p_oscillator->state_bits);
 					}
 				}
 				loudnesses[0] = enhanced_loudness - (loudnesses[1] + loudnesses[2] + loudnesses[3]);
-
+				ret = store_associate_oscillator_indexes(MidiEffectReverb, cooperative_oscillator_indexes[k],
+														 &associate_oscillator_indexes[0]);
+				if(0 != ret){
+					discard_oscillators(REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, &associate_oscillator_indexes[0]);
+					break;
+				}
 				p_cooperative_oscillator->loudness = loudnesses[0];
-				store_associate_oscillator_indexes(MidiEffectReverb, cooperative_oscillator_indexes[k],
-											   &associate_oscillator_indexes[0]);
 			}
 			break;
 		}
@@ -623,7 +670,7 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 			jj %= REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
 		}
 	}
-	return 0;
+	return ret;
 }
 
 /**********************************************************************************/

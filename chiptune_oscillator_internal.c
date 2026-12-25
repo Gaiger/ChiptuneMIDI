@@ -1058,6 +1058,7 @@ int store_associate_oscillator_indexes(uint8_t const midi_effect_type, int16_t c
 		midi_effect_association_link_node_t * const p_new_node
 				= append_midi_effect_association_link_node(p_primary_oscillator);
 		if(NULL == p_new_node){
+			ret = -3;
 			break;
 		}
 		p_new_node->midi_effect_association_link.midi_effect_type = midi_effect_type;
