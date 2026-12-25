@@ -413,7 +413,8 @@ static int force_free_remaining_oscillators(uint32_t const tick)
 				}
 
 				ret = 1;
-				CHIPTUNE_PRINTF(cDeveloping, "oscillator = %d, voice = %d, note = %d is not freed but tune is ending\r\n",
+				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: oscillator = %d, voice = %d, note = %d, "
+											 "FREE has not started as the tune ends\r\n",
 							oscillator_index, p_oscillator->voice, p_oscillator->note);
 				put_event(EventTypeFree, oscillator_index, tick);
 			} while(0);
@@ -433,7 +434,7 @@ int process_ending(uint32_t const tick)
 	ret += force_free_remaining_oscillators(tick);
 	if(0 == ret){
 		if(0 != get_occupied_oscillator_number()){
-			CHIPTUNE_PRINTF(cDeveloping, "ERROR :: tune ending get_occupied_oscillator_number is not zero\r\n");
+			CHIPTUNE_PRINTF(cDeveloping, "ERROR :: not all oscillators have been discarded at the end of the tune\r\n");
 		}
 	}
 	return ret;

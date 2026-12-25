@@ -452,7 +452,7 @@ int process_events(uint32_t const tick)
 							p_oscillator->voice, p_oscillator->note, p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
 			if(true == IS_ACTIVATED(p_oscillator->state_bits)){
-				CHIPTUNE_PRINTF(cDeveloping, "ERROR :: activate an activated oscillator = %d\r\n",
+				CHIPTUNE_PRINTF(cDeveloping, "ERROR :: oscillator = %d, ACTIVATE rejected, already activated\r\n",
 								p_head_event->oscillator_index);
 				return -1;
 			}
@@ -468,7 +468,7 @@ int process_events(uint32_t const tick)
 							100.0f * p_oscillator->amplitude/(float)p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
 			if(true == IS_FREEING(p_oscillator->state_bits)) {
-				CHIPTUNE_PRINTF(cDeveloping, "ERROR :: free a freeing oscillator = %d\r\n",
+				CHIPTUNE_PRINTF(cDeveloping, "ERROR :: oscillator = %d, FREE rejected, already being freed\r\n",
 							p_head_event->oscillator_index);
 				return -1;
 			}
@@ -496,13 +496,13 @@ int process_events(uint32_t const tick)
 							get_event_additional_string(s_queued_event_head_index));
 			if(true == IS_FREEING(p_oscillator->state_bits)
 					&& true == IS_PRIMARY_OSCILLATOR(p_oscillator)){
-				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: rest a freeing native oscillator = %d\r\n",
+				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: oscillator = %d, REST ignored, already being freed\r\n",
 							p_head_event->oscillator_index);
 				break;
 			}
 			if(true == IS_RESTING(p_oscillator->state_bits)
 					&& true == IS_PRIMARY_OSCILLATOR(p_oscillator)){
-				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: rest a resting native oscillator = %d\r\n",
+				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: oscillator = %d, REST ignored, already resting\r\n",
 							p_head_event->oscillator_index);
 				break;
 			}
