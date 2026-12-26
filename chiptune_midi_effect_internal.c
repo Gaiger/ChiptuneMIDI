@@ -43,6 +43,40 @@ static int replicate_oscillators(int16_t const original_oscillator_index, int16_
 }
 
 /**********************************************************************************/
+static void put_subordinate_oscillator_events(int8_t const event_type, int16_t const primary_oscillator_index,
+											  uint8_t const midi_effect_type, uint32_t const tick,
+											  int16_t const associate_oscillator_number,
+											  uint32_t const delta_tick)
+{
+	// REST and FREE follow the existing associations even if the effect is now off.
+	int16_t const effect_subordinate_oscillator_number
+			= calculate_all_subordinate_oscillator_number(midi_effect_type,
+														 primary_oscillator_index);
+	if(0 == effect_subordinate_oscillator_number){
+		return;
+	}
+
+	STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
+	collect_subordinate_oscillator_indexes(midi_effect_type, primary_oscillator_index,
+										   &effect_subordinate_oscillator_indexes[0]);
+	for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
+		int16_t const oscillator_index = effect_subordinate_oscillator_indexes[i];
+		do {
+			if(EventTypeRest == event_type){
+				oscillator_t const * const p_oscillator
+						= get_oscillator_pointer_from_index(oscillator_index);
+				if(true == IS_RESTING_OR_PREPARE_TO_REST(p_oscillator->state_bits)){
+					break;
+				}
+			}
+			uint32_t const triggering_tick
+					= tick + (1 + i % associate_oscillator_number) * delta_tick;
+			put_event(event_type, oscillator_index, triggering_tick);
+		} while(0);
+	}
+}
+
+/**********************************************************************************/
 
 #define	DEFAULT_MAX_DETUNE_DETUNE_IN_SEMITONE	(0.5f)
 static float s_max_detune_detune_in_semitones = DEFAULT_MAX_DETUNE_DETUNE_IN_SEMITONE;
@@ -103,15 +137,16 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 		return 1;
 	}
 	channel_controller_t const * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
-	normalized_midi_level_t effective_detune
+	normalized_midi_level_t const effective_detune
 			= get_effective_detune_depth(note, p_channel_controller->detune);
-	if(0 == effective_detune){
-		return 2;
-	}
 
 	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
+			if(0 == effective_detune){
+				ret = 2;
+				break;
+			}
 			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
@@ -162,21 +197,12 @@ static int process_detune_effect(uint32_t const tick, int8_t const event_type,
 				}
 				p_cooperative_oscillator->loudness = loudnesses[0];
 			}
-			break;
 		}
+
+		put_subordinate_oscillator_events(event_type, primary_oscillator_index, MidiEffectDetune, tick,
+										  DETUNE_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, 0);
 	} while(0);
 
-	{
-		int16_t effect_subordinate_oscillator_number = 0;
-		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectDetune,
-																				 primary_oscillator_index);
-		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
-		collect_subordinate_oscillator_indexes(MidiEffectDetune, primary_oscillator_index,
-											   &effect_subordinate_oscillator_indexes[0]);
-		for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
-			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick);
-		}
-	}
 	return ret;
 }
 
@@ -198,6 +224,9 @@ static float s_max_chorus_detune_in_semitones = DEFAULT_MAX_CHORUS_DETUNE_IN_SEM
 
 static inline uint32_t calculate_chorus_delta_tick(normalized_midi_level_t const chorus_depth)
 {
+	if(0 == chorus_depth){
+		return 0;
+	}
 	uint32_t chorus_delta_tick = (uint32_t)(chorus_depth * s_min_chorus_delta_tick + 0.5);
 	chorus_delta_tick = ZERO_AS_ONE(chorus_delta_tick);
 	return chorus_delta_tick;
@@ -271,13 +300,14 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 		return 1;
 	}
 	channel_controller_t const * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
-	if(0 == p_channel_controller->chorus){
-		return 2;
-	}
 
 	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
+			if(0 == p_channel_controller->chorus){
+				ret = 2;
+				break;
+			}
 			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
@@ -330,25 +360,12 @@ static int process_chorus_effect(uint32_t const tick, int8_t const event_type,
 				}
 				p_cooperative_oscillator->loudness = loudnesses[0];
 			}
-			break;
 		}
-	} while(0);
 
-	uint32_t const chorus_delta_tick = calculate_chorus_delta_tick(p_channel_controller->chorus);
-	{
-		int16_t effect_subordinate_oscillator_number = 0;
-		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectChorus,
-																				 primary_oscillator_index);
-		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
-		collect_subordinate_oscillator_indexes(MidiEffectChorus, primary_oscillator_index,
-											   &effect_subordinate_oscillator_indexes[0]);
-		int jj = 0;
-		for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
-			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick + (jj + 1) * chorus_delta_tick);
-			jj += 1;
-			jj %= CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
-		}
-	}
+		uint32_t const chorus_delta_tick = calculate_chorus_delta_tick(p_channel_controller->chorus);
+		put_subordinate_oscillator_events(event_type, primary_oscillator_index, MidiEffectChorus, tick,
+										  CHORUS_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, chorus_delta_tick);
+	} while(0);
 
 	return ret;
 }
@@ -364,14 +381,15 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 	if(MIDI_PERCUSSION_CHANNEL == voice){
 		return 1;
 	}
-	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
-	if(0 == p_channel_controller->phaser){
-		return 2;
-	}
+	channel_controller_t const * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
 
 	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
+			if(0 == p_channel_controller->phaser){
+				ret = 2;
+				break;
+			}
 			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
@@ -417,21 +435,12 @@ static int process_phaser_effect(uint32_t const tick, int8_t const event_type,
 				}
 				p_cooperative_oscillator->loudness = original_loudness;
 			}
-			break;
 		}
+
+		put_subordinate_oscillator_events(event_type, primary_oscillator_index, MidiEffectPhaser, tick,
+										  PHASER_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, 0);
 	} while(0);
 
-	{
-		int16_t effect_subordinate_oscillator_number = 0;
-		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectPhaser,
-																				 primary_oscillator_index);
-		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
-		collect_subordinate_oscillator_indexes(MidiEffectPhaser, primary_oscillator_index,
-											   &effect_subordinate_oscillator_indexes[0]);
-		for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
-			put_event(event_type, effect_subordinate_oscillator_indexes[i], tick);
-		}
-	}
 	return ret;
 }
 
@@ -449,8 +458,11 @@ static float s_min_reverb_delta_tick =
 
 /**********************************************************************************/
 
-static inline uint32_t calculate_reverb_delta_tick(normalized_midi_level_t reverb_depth)
+static inline uint32_t calculate_reverb_delta_tick(normalized_midi_level_t const reverb_depth)
 {
+	if(0 == reverb_depth){
+		return 0;
+	}
 	uint32_t reverb_delta_tick = (uint32_t)(reverb_depth * s_min_reverb_delta_tick + 0.5);
 	reverb_delta_tick = ZERO_AS_ONE(reverb_delta_tick);
 	return reverb_delta_tick;
@@ -586,13 +598,14 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 		return 1;
 	}
 	channel_controller_t const * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
-	if(0 == p_channel_controller->reverb){
-		return 2;
-	}
 
 	int ret = 0;
 	do {
 		if(EventTypeActivate == event_type){
+			if(0 == p_channel_controller->reverb){
+				ret = 2;
+				break;
+			}
 			int16_t cooperative_oscillator_number = 0;
 			cooperative_oscillator_number += 1;
 			cooperative_oscillator_number += calculate_all_subordinate_oscillator_number(
@@ -650,26 +663,13 @@ static int process_reverb_effect(uint32_t const tick, int8_t const event_type,
 				}
 				p_cooperative_oscillator->loudness = loudnesses[0];
 			}
-			break;
 		}
+
+		uint32_t const reverb_delta_tick = calculate_reverb_delta_tick(p_channel_controller->reverb);
+		put_subordinate_oscillator_events(event_type, primary_oscillator_index, MidiEffectReverb, tick,
+										  REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER, reverb_delta_tick);
 	} while(0);
 
-	uint32_t const reverb_delta_tick = calculate_reverb_delta_tick(p_channel_controller->reverb);
-	{
-		int16_t effect_subordinate_oscillator_number = 0;
-		effect_subordinate_oscillator_number = calculate_all_subordinate_oscillator_number(MidiEffectReverb,
-																				 primary_oscillator_index);
-		STACK_ARRAY(int16_t, effect_subordinate_oscillator_indexes, effect_subordinate_oscillator_number);
-		collect_subordinate_oscillator_indexes(MidiEffectReverb, primary_oscillator_index,
-											   &effect_subordinate_oscillator_indexes[0]);
-		int jj = 0;
-		for(int16_t i = 0; i < effect_subordinate_oscillator_number; i++){
-			put_event(event_type, effect_subordinate_oscillator_indexes[i],
-					  tick + (jj + 1) * reverb_delta_tick);
-			jj += 1;
-			jj %= REVERB_EFFECT_ASSOCIATE_OSCILLATOR_NUMBER;
-		}
-	}
 	return ret;
 }
 

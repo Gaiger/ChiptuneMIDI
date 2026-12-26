@@ -427,6 +427,27 @@ static inline bool is_amplitude_to_loudness_percentage_over_threshold(
 }
 
 /**********************************************************************************/
+static void remove_oscillator_remaining_activate_and_rest_events(int16_t const oscillator_index)
+{
+	event_t * const p_head_event = get_event_pointer_from_index(s_queued_event_head_index);
+	int16_t *p_next_event_index = &p_head_event->next_event_index;
+	while(NO_EVENT != *p_next_event_index){
+		event_t * const p_event = get_event_pointer_from_index(*p_next_event_index);
+		if(oscillator_index == p_event->oscillator_index){
+			switch(p_event->type){
+			case EventTypeActivate:
+			case EventTypeRest:
+				*p_next_event_index = p_event->next_event_index;
+				p_event->type = EventTypeUnqueued;
+				s_queued_event_number -= 1;
+				continue;
+			}
+		}
+		p_next_event_index = &p_event->next_event_index;
+	}
+}
+
+/**********************************************************************************/
 int process_events(uint32_t const tick)
 {
 	while(NO_EVENT != s_queued_event_head_index)
@@ -472,6 +493,18 @@ int process_events(uint32_t const tick)
 							p_head_event->oscillator_index);
 				return -1;
 			}
+			do {
+				if(true == IS_ACTIVATED(p_oscillator->state_bits)){
+					if(false == IS_PREPARE_TO_REST(p_oscillator->state_bits)){
+						break;
+					}
+				}
+				if(true == IS_RESTING(p_oscillator->state_bits)){
+					break;
+				}
+				remove_oscillator_remaining_activate_and_rest_events(
+						p_head_event->oscillator_index);
+			} while(0);
 			SET_FREEING(p_oscillator->state_bits);
 			do {
 #if(0)
@@ -494,18 +527,18 @@ int process_events(uint32_t const tick)
 							p_oscillator->voice, p_oscillator->note,
 							100.0f * p_oscillator->amplitude/(float)p_oscillator->loudness,
 							get_event_additional_string(s_queued_event_head_index));
-			if(true == IS_FREEING(p_oscillator->state_bits)
-					&& true == IS_PRIMARY_OSCILLATOR(p_oscillator)){
+			if(true == IS_FREEING(p_oscillator->state_bits)){
 				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: oscillator = %d, REST ignored, already being freed\r\n",
 							p_head_event->oscillator_index);
 				break;
 			}
-			if(true == IS_RESTING(p_oscillator->state_bits)
-					&& true == IS_PRIMARY_OSCILLATOR(p_oscillator)){
+			if(true == IS_RESTING(p_oscillator->state_bits)){
 				CHIPTUNE_PRINTF(cDeveloping, "WARNING :: oscillator = %d, REST ignored, already resting\r\n",
 							p_head_event->oscillator_index);
 				break;
 			}
+			remove_oscillator_remaining_activate_and_rest_events(
+					p_head_event->oscillator_index);
 			SET_RESTING(p_oscillator->state_bits);
 			switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
 			break;

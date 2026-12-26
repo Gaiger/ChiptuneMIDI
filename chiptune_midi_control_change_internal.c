@@ -394,13 +394,58 @@ static void process_cc_soft_pedal(uint32_t const tick, int8_t const voice, midi_
 }
 
 /**********************************************************************************/
+static void rest_effect_oscillators(uint32_t const tick, int8_t const voice, uint8_t const midi_effect_type)
+{
+	if(MIDI_PERCUSSION_CHANNEL == voice){
+		return;
+	}
 
+	int16_t oscillator_index = get_occupied_oscillator_head_index();
+	while(UNOCCUPIED_OSCILLATOR != oscillator_index){
+		oscillator_t const * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
+		do {
+			if(voice != p_oscillator->voice){
+				break;
+			}
+			if(0 == (midi_effect_type & p_oscillator->midi_effect_association)){
+				break;
+			}
+			if(true == IS_FREEING(p_oscillator->state_bits)){
+				break;
+			}
+			if(true == IS_RESTING(p_oscillator->state_bits)){
+				break;
+			}
+
+			put_event(EventTypeRest, oscillator_index, tick);
+		} while(0);
+		oscillator_index = get_occupied_oscillator_next_index(oscillator_index);
+	}
+}
+
+/**********************************************************************************/
+static void process_cc_effect(uint32_t const tick, int8_t const voice, uint8_t const midi_effect_type,
+							  normalized_midi_level_t const original_depth, midi_value_t const value)
+{
+	if(0 == original_depth){
+		return;
+	}
+	if(0 != value){
+		return;
+	}
+
+	rest_effect_oscillators(tick, voice, midi_effect_type);
+}
+
+/**********************************************************************************/
 static void process_cc_reverb_effect(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_REVERB_EFFECT(%d) :: voice = %d, depth = %d\r\n",
 					tick, MIDI_CC_REVERB_EFFECT, voice, value);
-	get_channel_controller_pointer_from_index(voice)->reverb
-			= (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
+	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
+	process_cc_effect(tick, voice, MidiEffectReverb, p_channel_controller->reverb, value);
+
+	p_channel_controller->reverb = (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
 }
 
 /**********************************************************************************/
@@ -413,33 +458,36 @@ static void process_cc_tremolo_effect(uint32_t const tick, int8_t const voice, m
 }
 
 /**********************************************************************************/
-
 static void process_cc_chorus_effect(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_CHORUS_EFFECT(%d) :: voice = %d, depth = %d\r\n",
 					tick, MIDI_CC_CHORUS_EFFECT, voice, value);
-	get_channel_controller_pointer_from_index(voice)->chorus
-			= (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
+	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
+	process_cc_effect(tick, voice, MidiEffectChorus, p_channel_controller->chorus, value);
+
+	p_channel_controller->chorus = (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
 }
 
 /**********************************************************************************/
-
 static void process_cc_detune_effect(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_DETUNE_EFFECT(%d) :: voice = %d, depth = %d\r\n",
 					tick, MIDI_CC_DETUNE_EFFECT, voice, value);
-	get_channel_controller_pointer_from_index(voice)->detune
-			= (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
+	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
+	process_cc_effect(tick, voice, MidiEffectDetune, p_channel_controller->detune, value);
+
+	p_channel_controller->detune = (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
 }
 
 /**********************************************************************************/
-
 static void process_cc_phaser_effect(uint32_t const tick, int8_t const voice, midi_value_t const value)
 {
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_PHASER_EFFECT(%d) :: voice = %d, depth = %d\r\n",
 					tick, MIDI_CC_PHASER_EFFECT, voice, value);
-	get_channel_controller_pointer_from_index(voice)->phaser
-			= (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
+	channel_controller_t * const p_channel_controller = get_channel_controller_pointer_from_index(voice);
+	process_cc_effect(tick, voice, MidiEffectPhaser, p_channel_controller->phaser, value);
+
+	p_channel_controller->phaser = (normalized_midi_level_t)NORMALIZE_MIDI_LEVEL(value);
 }
 
 /**********************************************************************************/
@@ -474,6 +522,7 @@ static void process_cc_reset_all_controllers(uint32_t const tick, int8_t const v
 	(void)value;
 	CHIPTUNE_PRINTF(cMidiControlChange, "tick = %u, MIDI_CC_RESET_ALL_CONTROLLERS(%d) :: voice = %d\r\n",
 					tick, MIDI_CC_RESET_ALL_CONTROLLERS, voice);
+	rest_effect_oscillators(tick, voice, MidiEffectAll);
 	reset_channel_controller_to_midi_defaults(voice);
 }
 
