@@ -448,6 +448,26 @@ static void remove_oscillator_remaining_activate_and_rest_events(int16_t const o
 }
 
 /**********************************************************************************/
+static inline void apply_oscillator_release(int16_t const oscillator_index)
+{
+	oscillator_t * const p_oscillator = get_oscillator_pointer_from_index(oscillator_index);
+
+	do {
+		if(true == IS_ACTIVATED(p_oscillator->state_bits)){
+			if(false == IS_PREPARE_TO_REST(p_oscillator->state_bits)){
+				break;
+			}
+		}
+		if(true == IS_RESTING(p_oscillator->state_bits)){
+			break;
+		}
+		remove_oscillator_remaining_activate_and_rest_events(oscillator_index);
+	} while(0);
+
+	switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
+}
+
+/**********************************************************************************/
 int process_events(uint32_t const tick)
 {
 	while(NO_EVENT != s_queued_event_head_index)
@@ -493,31 +513,12 @@ int process_events(uint32_t const tick)
 							p_head_event->oscillator_index);
 				return -1;
 			}
-			do {
-				if(true == IS_ACTIVATED(p_oscillator->state_bits)){
-					if(false == IS_PREPARE_TO_REST(p_oscillator->state_bits)){
-						break;
-					}
-				}
-				if(true == IS_RESTING(p_oscillator->state_bits)){
-					break;
-				}
-				remove_oscillator_remaining_activate_and_rest_events(
-						p_head_event->oscillator_index);
-			} while(0);
+
+			apply_oscillator_release(p_head_event->oscillator_index);
 			SET_FREEING(p_oscillator->state_bits);
-			do {
-#if(0)
-				if(true == IS_PERCUSSION_OSCILLATOR(p_oscillator)){
-					put_event(EventTypeDiscard, p_head_event->oscillator_index, event_tick);
-					break;
-				}
-#endif
-				/*It does not a matter there is a postponement to discard the resting oscillator*/
-				switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
-				put_event(EventTypeDiscard, p_head_event->oscillator_index,
-					event_tick + p_channel_controller->envelope_release_tick_number);
-			} while(0);
+			/* It does not matter when to discard a resting oscillator once it has fallen silent. */
+			put_event(EventTypeDiscard, p_head_event->oscillator_index,
+					  event_tick + p_channel_controller->envelope_release_tick_number);
 			break;
 
 		case EventTypeRest:
@@ -537,11 +538,11 @@ int process_events(uint32_t const tick)
 							p_head_event->oscillator_index);
 				break;
 			}
-			remove_oscillator_remaining_activate_and_rest_events(
-					p_head_event->oscillator_index);
+
+			apply_oscillator_release(p_head_event->oscillator_index);
 			SET_RESTING(p_oscillator->state_bits);
-			switch_melodic_envelope_state(p_oscillator, EnvelopeStateFreeRelease);
 			break;
+
 		case EventTypeDeactivate:
 			CHIPTUNE_PRINTF(cEventTriggering,
 							"tick = %u, DEACTIVATE oscillator = %d, voice = %d, note = %d, loudness = 0x%04x %s\r\n",
