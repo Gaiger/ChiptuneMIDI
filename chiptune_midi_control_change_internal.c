@@ -191,7 +191,7 @@ static void process_loudness_change(uint32_t const tick, int8_t const voice, mid
 					break;
 				}
 
-				bool is_soft_pedal_on = get_channel_controller_pointer_from_index(p_oscillator->voice);
+				bool const is_soft_pedal_on = p_channel_controller->is_soft_pedal_on;
 				uint16_t updated_loudness = calculate_loudness(p_oscillator->velocity, volume,
 															   pressure, expression, breath, is_soft_pedal_on);
 				uint16_t original_pre_effect_loudness = calculate_loudness(
